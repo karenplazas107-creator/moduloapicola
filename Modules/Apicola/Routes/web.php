@@ -9,7 +9,6 @@ use Modules\Apicola\Http\Controllers\Admin\CalendarioController;
 use Modules\Apicola\Http\Controllers\Admin\InventarioController;
 use Modules\Apicola\Http\Controllers\Admin\UserController;
 use Modules\Apicola\Http\Controllers\Admin\ReporteController;
-use Modules\Apicola\Http\Controllers\Aprendiz\AprendizController;
 use Modules\Apicola\Http\Controllers\Aprendiz\ColmenaController as AprendizColmenaController;
 use Modules\Apicola\Http\Controllers\Aprendiz\InspeccionController as AprendizInspeccionController;
 
@@ -62,11 +61,11 @@ Route::prefix('apicola')->middleware(['auth', 'apicola.admin'])->group(function 
     Route::post('apiarios', [ApiarioController::class, 'store'])->name('apicola.admin.apiarios.store');
     Route::match(['put', 'post'], 'apiarios/{id}', [ApiarioController::class, 'update'])->name('apicola.admin.apiarios.update');
     Route::post('apiarios/{id}/toggle-status', [ApiarioController::class, 'toggleStatus'])->name('apicola.admin.apiarios.toggle-status');
-    Route::post('apiarios/{id}/mover-colmenas', [ApiarioController::class, 'moverColmenas'])->name('apicola.admin.apiarios.mover-colmenas');
 
-    // Responsables compartidos (apiarios, colmenas e inspecciones)
-    Route::get('responsables', [\Modules\Apicola\Http\Controllers\Admin\ResponsableController::class, 'index'])->name('apicola.admin.responsables.index');
-    Route::post('responsables', [\Modules\Apicola\Http\Controllers\Admin\ResponsableController::class, 'store'])->name('apicola.admin.responsables.store');
+
+    // Traslados de colmenas entre apiarios (botón "Traslados" del módulo Colmenas)
+    Route::get('traslados', [\Modules\Apicola\Http\Controllers\Admin\TrasladoController::class, 'index'])->name('apicola.admin.traslados.index');
+    Route::post('traslados', [\Modules\Apicola\Http\Controllers\Admin\TrasladoController::class, 'store'])->name('apicola.admin.traslados.store');
 
     // Módulo de Colmenas
     Route::post('colmenas/{id}/toggle-status', [ColmenaController::class, 'toggleStatus'])->name('apicola.admin.colmenas.toggle-status');
@@ -79,6 +78,13 @@ Route::prefix('apicola')->middleware(['auth', 'apicola.admin'])->group(function 
     Route::put('producciones/{id}', [\Modules\Apicola\Http\Controllers\Admin\ProduccionController::class, 'update'])->name('apicola.admin.producciones.update');
     Route::post('producciones/{id}/toggle-status', [\Modules\Apicola\Http\Controllers\Admin\ProduccionController::class, 'toggleStatus'])->name('apicola.admin.producciones.toggle-status');
     Route::delete('producciones/{id}', [\Modules\Apicola\Http\Controllers\Admin\ProduccionController::class, 'destroy'])->name('apicola.admin.producciones.destroy');
+
+    // Submódulo de Alimentación (comida que reciben las colmenas; descuenta el insumo del inventario)
+    Route::get('alimentaciones', [\Modules\Apicola\Http\Controllers\Admin\AlimentacionController::class, 'index'])->name('apicola.admin.alimentaciones.index');
+    Route::get('colmenas/{code}/alimentaciones', [\Modules\Apicola\Http\Controllers\Admin\AlimentacionController::class, 'byColmena'])->name('apicola.admin.colmenas.alimentaciones');
+    Route::post('alimentaciones', [\Modules\Apicola\Http\Controllers\Admin\AlimentacionController::class, 'store'])->name('apicola.admin.alimentaciones.store');
+    Route::post('alimentaciones/{id}/toggle-status', [\Modules\Apicola\Http\Controllers\Admin\AlimentacionController::class, 'toggleStatus'])->name('apicola.admin.alimentaciones.toggle-status');
+    Route::delete('alimentaciones/{id}', [\Modules\Apicola\Http\Controllers\Admin\AlimentacionController::class, 'destroy'])->name('apicola.admin.alimentaciones.destroy');
 
     // Submódulo de Inspección
     Route::get('inspecciones', [InspeccionController::class, 'index'])->name('apicola.admin.inspecciones.index');
@@ -115,10 +121,11 @@ Route::prefix('apicola')->middleware(['auth', 'apicola.admin'])->group(function 
     // Módulo de Gestión de Usuarios
     Route::get('usuarios', [UserController::class, 'index'])->name('apicola.admin.usuarios.index');
     Route::post('usuarios', [UserController::class, 'store'])->name('apicola.admin.usuarios.store');
+    // Va antes de las rutas con {id}: si no, "buscar-persona" se toma como si fuera un id
+    Route::post('usuarios/buscar-persona', [UserController::class, 'searchPerson'])->name('apicola.admin.usuarios.search-person');
     Route::get('usuarios/{id}', [UserController::class, 'show'])->name('apicola.admin.usuarios.show');
     Route::match(['put', 'post'], 'usuarios/{id}', [UserController::class, 'update'])->name('apicola.admin.usuarios.update');
     Route::post('usuarios/{id}/toggle-status', [UserController::class, 'toggleStatus'])->name('apicola.admin.usuarios.toggle-status');
-    Route::post('usuarios/buscar-persona', [UserController::class, 'searchPerson'])->name('apicola.admin.usuarios.search-person');
 
     // Módulo de Reportes
     Route::get('reportes', [ReporteController::class, 'index'])->name('apicola.admin.reportes.index');
@@ -146,6 +153,11 @@ Route::prefix('apicola/aprendiz')->middleware(['auth', 'apicola.aprendiz'])->gro
     Route::get('colmenas/{code}/producciones', [\Modules\Apicola\Http\Controllers\Aprendiz\ProduccionController::class, 'byColmena'])->name('apicola.aprendiz.colmenas.producciones');
     Route::post('producciones', [\Modules\Apicola\Http\Controllers\Aprendiz\ProduccionController::class, 'store'])->name('apicola.aprendiz.producciones.store');
 
+    // Submódulo de Alimentación (el aprendiz consulta y registra; no desactiva)
+    Route::get('alimentaciones', [\Modules\Apicola\Http\Controllers\Aprendiz\AlimentacionController::class, 'index'])->name('apicola.aprendiz.alimentaciones.index');
+    Route::get('colmenas/{code}/alimentaciones', [\Modules\Apicola\Http\Controllers\Aprendiz\AlimentacionController::class, 'byColmena'])->name('apicola.aprendiz.colmenas.alimentaciones');
+    Route::post('alimentaciones', [\Modules\Apicola\Http\Controllers\Aprendiz\AlimentacionController::class, 'store'])->name('apicola.aprendiz.alimentaciones.store');
+
     // Submódulo de Inspección
     Route::get('inspecciones', [AprendizInspeccionController::class, 'index'])->name('apicola.aprendiz.inspecciones.index');
     Route::get('colmenas/{code}/inspecciones', [AprendizInspeccionController::class, 'byColmena'])->name('apicola.aprendiz.colmenas.inspecciones');
@@ -155,5 +167,4 @@ Route::prefix('apicola/aprendiz')->middleware(['auth', 'apicola.aprendiz'])->gro
     Route::post('inspecciones/{id}/toggle-status', [AprendizInspeccionController::class, 'toggleStatus'])->name('apicola.aprendiz.inspecciones.toggle-status');
     Route::get('enfermedades', [AprendizInspeccionController::class, 'getEnfermedades'])->name('apicola.aprendiz.enfermedades.index');
     Route::post('enfermedades', [AprendizInspeccionController::class, 'storeEnfermedad'])->name('apicola.aprendiz.enfermedades.store');
-    Route::delete('enfermedades/{id}', [AprendizInspeccionController::class, 'destroyEnfermedad'])->name('apicola.aprendiz.enfermedades.destroy');
 });

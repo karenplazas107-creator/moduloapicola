@@ -187,7 +187,7 @@
                 <div>Tipo de movimiento: <strong>{{ $movimiento->tipo }}</strong></div>
                 <div>Fecha: <strong>{{ $movimiento->fecha ? $movimiento->fecha->format('d/m/Y') : date('d/m/Y') }}</strong></div>
                 <div>Bodega: <strong>{{ $movimiento->bodega }}</strong></div>
-                <div>Usuario: <strong>{{ $movimiento->responsable ?: 'Karen Plazas' }}</strong></div>
+                <div>Usuario: <strong>{{ $movimiento->responsable ?: '—' }}</strong></div>
             </div>
         </div>
 

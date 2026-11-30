@@ -3,6 +3,7 @@
 namespace Modules\Apicola\Http\Controllers\Admin;
 
 use Modules\Apicola\Entities\Bodega;
+use Modules\Apicola\Entities\Responsable;
 use Modules\Apicola\Entities\MotivoBaja;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -126,7 +127,7 @@ class InventarioController extends Controller
         $isNuevo = $request->input('elemento') === '__nuevo__' || $request->filled('nombre_nuevo');
         if ($isNuevo) {
             $nombre = trim($request->input('nombre_nuevo'));
-            $unidadMedida = trim($request->input('unidad_medida', 'unidad'));
+            $unidadMedida = mb_strtolower(trim($request->input('unidad_medida', 'unidad')));
             if (preg_match('/\d/', $nombre)) {
                 return response()->json([
                     'success' => false,
@@ -162,15 +163,21 @@ class InventarioController extends Controller
             $codigo = sprintf('INV-%03d', $nextNum);
         }
 
-        $cantidad = intval($request->input('cantidad_inicial', $request->input('cantidad', 0)));
-        if ($cantidad < 1) {
+        $cantidad = round((float) $request->input('cantidad_inicial', $request->input('cantidad', 0)), 3);
+        if ($cantidad <= 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'La cantidad inicial debe ser mínimo 1.',
+                'message' => 'La cantidad inicial debe ser mayor a 0.',
             ], 422);
         }
-        $stockMinimo = max(0, intval($request->input('stock_minimo', 5)));
-        $responsable = Auth::user()?->full_name ?? Auth::user()?->nickname ?? 'Usuario del sistema';
+        if (!Inventario::permiteDecimales($unidadMedida) && floor($cantidad) != $cantidad) {
+            return response()->json([
+                'success' => false,
+                'message' => "'{$nombre}' se cuenta en piezas enteras ({$unidadMedida}); para usar decimales elige kg, g, litro o ml.",
+            ], 422);
+        }
+        $stockMinimo = max(0, round((float) $request->input('stock_minimo', 5), 3));
+        $responsable = Responsable::delUsuario();
 
         $item = Inventario::create([
             'nombre' => $nombre,
@@ -236,8 +243,8 @@ class InventarioController extends Controller
             'bodega' => 'nullable|string|max:150',
             'nombre_nueva_bodega' => ['nullable', 'string', 'max:150', 'regex:/^[^\d]*$/'],
             'unidad_medida' => 'nullable|string|max:50',
-            'cantidad' => 'nullable|integer|min:0',
-            'stock_minimo' => 'required|integer|min:0',
+            'cantidad' => 'nullable|numeric|min:0',
+            'stock_minimo' => 'required|numeric|min:0',
             'estado' => 'nullable|in:Activo,Inactivo',
             'notas' => 'nullable|string',
         ], [
@@ -250,6 +257,20 @@ class InventarioController extends Controller
         }
         if (!empty($validated['bodega']) && $validated['bodega'] !== '__nueva__') {
             $validated['bodega'] = Bodega::registrar($validated['bodega']);
+        }
+
+        // Las piezas enteras (unidad, par, caja...) no admiten decimales; kg, g, litro y ml sí
+        if (isset($validated['unidad_medida'])) {
+            $validated['unidad_medida'] = mb_strtolower(trim($validated['unidad_medida']));
+        }
+        $unidadFinal = $validated['unidad_medida'] ?? $item->unidad_medida;
+        foreach (['cantidad' => 'La cantidad disponible', 'stock_minimo' => 'El stock mínimo'] as $campo => $etiqueta) {
+            if (isset($validated[$campo]) && !Inventario::permiteDecimales($unidadFinal) && floor((float) $validated[$campo]) != (float) $validated[$campo]) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "{$etiqueta} debe ser un número entero para la unidad '{$unidadFinal}'. Usa kg, g, litro o ml si necesitas decimales.",
+                ], 422);
+            }
         }
 
         // Si el elemento pasa de Activo a Inactivo, el motivo es obligatorio
@@ -303,42 +324,25 @@ class InventarioController extends Controller
 
         $validated = $request->validate([
             'tipo' => 'required|in:Entrada,Salida',
-            'cantidad' => 'required|integer|min:1',
+            'cantidad' => 'required|numeric|min:0.001',
             'motivo' => 'required|string|max:255',
-            'responsable' => 'nullable|string|max:150',
             'fecha' => 'nullable|date',
         ]);
 
-        $stockAnterior = $item->cantidad;
-        $cantidad = (int) $validated['cantidad'];
         $tipo = $validated['tipo'];
-        $responsable = $validated['responsable'] ?: (Auth::user()?->full_name ?? Auth::user()?->nickname ?? 'Usuario del sistema');
+        $responsable = Responsable::delUsuario();
 
-        if ($tipo === 'Entrada') {
-            $stockNuevo = $stockAnterior + $cantidad;
-        } elseif ($tipo === 'Salida') {
-            if ($cantidad > $stockAnterior) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "No se puede retirar {$cantidad} {$item->unidad_medida}. Stock disponible actual: {$stockAnterior}.",
-                ], 422);
-            }
-            $stockNuevo = $stockAnterior - $cantidad;
+        try {
+            $movimiento = $item->aplicarMovimiento(
+                $tipo,
+                (float) $validated['cantidad'],
+                $validated['motivo'],
+                $responsable,
+                !empty($validated['fecha']) ? Carbon::parse($validated['fecha']) : now()
+            );
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
-
-        $item->cantidad = $stockNuevo;
-        $item->save();
-
-        $movimiento = InventarioMovimiento::create([
-            'inventario_id' => $item->id,
-            'tipo' => $tipo,
-            'cantidad' => $cantidad,
-            'stock_anterior' => $stockAnterior,
-            'stock_nuevo' => $stockNuevo,
-            'motivo' => $validated['motivo'],
-            'responsable' => $responsable,
-            'fecha' => !empty($validated['fecha']) ? Carbon::parse($validated['fecha']) : now(),
-        ]);
 
         return response()->json([
             'success' => true,
@@ -413,7 +417,7 @@ class InventarioController extends Controller
         $historialComprobantes = $query->take(50)->get();
 
         // 5. Responsable por defecto
-        $responsable = Auth::user()?->full_name ?? Auth::user()?->nickname ?? 'Karen Michelle Plazas Rojas';
+        $responsable = Responsable::delUsuario();
 
         // 6. Siguiente número de comprobante sugerido
         $siguienteNumero = Movimiento::generarSiguienteNumero();
@@ -450,7 +454,7 @@ class InventarioController extends Controller
             'tipo' => 'required|in:Entrada,Salida',
             'productos' => 'required|array|min:1',
             'productos.*.nombre' => 'required|string|max:150',
-            'productos.*.cantidad' => 'required|integer|min:1',
+            'productos.*.cantidad' => 'required|numeric|min:0.001',
             'productos.*.inventario_id' => 'nullable|integer',
             'productos.*.observaciones' => 'nullable|string|max:255',
             'productos.*.categoria' => 'nullable|in:Herramienta,Insumo',
@@ -465,7 +469,7 @@ class InventarioController extends Controller
         // El motivo debe corresponder al tipo de movimiento
         $motivosPermitidos = [
             'Entrada' => ['Compra'],
-            'Salida' => ['Dañado', 'Fecha de caducidad', 'Devolución'],
+            'Salida' => ['Consumo', 'Dañado', 'Fecha de caducidad', 'Devolución'],
         ];
         // El traslado entre bodegas solo existe cuando hay más de una bodega
         if (Bodega::hayVarias()) {
@@ -481,7 +485,7 @@ class InventarioController extends Controller
         $motivo = $validated['motivo'];
         $bodega = Bodega::registrar($validated['bodega']);
         $fecha = Carbon::parse($validated['fecha']);
-        $responsable = Auth::user()?->full_name ?? Auth::user()?->nickname ?? 'Karen Michelle Plazas Rojas';
+        $responsable = Responsable::delUsuario();
 
         if (preg_match('/\d/', $bodega)) {
             return response()->json([
@@ -499,11 +503,27 @@ class InventarioController extends Controller
             }
         }
 
+        // Las cantidades con decimales solo valen para insumos medidos en kg, g, litro o ml
+        foreach ($validated['productos'] as $prod) {
+            $existente = !empty($prod['inventario_id']) ? Inventario::find($prod['inventario_id']) : null;
+            if (!$existente) {
+                $existente = Inventario::where('nombre', trim($prod['nombre']))->where('bodega', $bodega)->first();
+            }
+            $unidadProd = $existente ? $existente->unidad_medida : 'unidad';
+            $cantProd = (float) $prod['cantidad'];
+            if (!Inventario::permiteDecimales($unidadProd) && floor($cantProd) != $cantProd) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "'" . trim($prod['nombre']) . "' se cuenta en piezas enteras ({$unidadProd}); no admite decimales.",
+                ], 422);
+            }
+        }
+
         // Validar existencias si es Salida
         if ($tipo === 'Salida') {
             foreach ($validated['productos'] as $prod) {
                 $nombre = trim($prod['nombre']);
-                $cant = (int)$prod['cantidad'];
+                $cant = round((float) $prod['cantidad'], 3);
                 
                 $item = null;
                 if (!empty($prod['inventario_id'])) {
@@ -523,7 +543,7 @@ class InventarioController extends Controller
                 if ($item->cantidad < $cant) {
                     return response()->json([
                         'success' => false,
-                        'message' => "Stock insuficiente para '{$nombre}' en {$bodega}. Stock disponible: {$item->cantidad} {$item->unidad_medida}, solicitados: {$cant}.",
+                        'message' => "Stock insuficiente para '{$nombre}' en {$bodega}. Stock disponible: " . Inventario::formatoCantidad($item->cantidad, $item->unidad_medida) . ', solicitados: ' . Inventario::formatoCantidad($cant, $item->unidad_medida) . '.',
                     ], 422);
                 }
             }
@@ -532,7 +552,7 @@ class InventarioController extends Controller
         DB::beginTransaction();
         try {
             $numeroComprobante = Movimiento::generarSiguienteNumero($fecha->year);
-            $totalUnidades = array_sum(array_column($validated['productos'], 'cantidad'));
+            $totalUnidades = round(array_sum(array_map('floatval', array_column($validated['productos'], 'cantidad'))), 3);
 
             $movimiento = Movimiento::create([
                 'numero_comprobante' => $numeroComprobante,
@@ -549,7 +569,7 @@ class InventarioController extends Controller
 
             foreach ($validated['productos'] as $prod) {
                 $nombre = trim($prod['nombre']);
-                $cantidad = (int)$prod['cantidad'];
+                $cantidad = round((float) $prod['cantidad'], 3);
                 $obsLibre = !empty($prod['observaciones']) && trim($prod['observaciones']) !== ($tipo . ' de bodega') ? trim($prod['observaciones']) : '';
                 $obs = $motivo . ($obsLibre !== '' ? ' — ' . $obsLibre : '');
 
@@ -578,7 +598,7 @@ class InventarioController extends Controller
                 }
 
                 $stockAnterior = $item->cantidad;
-                $stockNuevo = ($tipo === 'Entrada') ? ($stockAnterior + $cantidad) : max(0, $stockAnterior - $cantidad);
+                $stockNuevo = round(($tipo === 'Entrada') ? ($stockAnterior + $cantidad) : max(0, $stockAnterior - $cantidad), 3);
 
                 $item->cantidad = $stockNuevo;
                 $item->save();

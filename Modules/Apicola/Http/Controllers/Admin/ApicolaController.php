@@ -29,7 +29,7 @@ class ApicolaController extends Controller
         $colmenasProduccion = Colmena::where('status', 'Activa')->count();
         $colmenasNuevasMes = Colmena::where('status', '!=', 'Inactiva')->where('created_at', '>=', $inicioMes)->count();
 
-        // 3. Producción de miel (kg): sale de Producción y de las inspecciones (a veces también se cosecha en una inspección)
+        // 3. Producción de miel (kg): sale solo del submódulo Producción
         $mielTotal = round(Produccion::mielTotal(), 1);
         $mielDelMes = round(Produccion::mielTotal($inicioMes->toDateString(), Carbon::now()->endOfMonth()->toDateString()), 1);
 
@@ -69,7 +69,7 @@ class ApicolaController extends Controller
         $inspecciones = DB::table('registro_inspeccion')
             ->leftJoin('colmenas', 'registro_inspeccion.id_colmena', '=', 'colmenas.id_colmenas')
             ->whereNull('registro_inspeccion.deleted_at')
-            ->select('registro_inspeccion.miel_cosechada', 'registro_inspeccion.numero_registro', 'colmenas.codigo', 'registro_inspeccion.created_at')
+            ->select('registro_inspeccion.numero_registro', 'colmenas.codigo', 'registro_inspeccion.created_at')
             ->orderByDesc('registro_inspeccion.created_at')
             ->take(3)
             ->get();

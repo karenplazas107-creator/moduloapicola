@@ -30,7 +30,8 @@ class InspeccionController extends Controller
             ->get();
         $enfermedadesDisponibles = $enfermedades->pluck('nombre')->toArray();
 
-        return view('apicola::Aprendiz.Colmenas.inspeccion', compact('selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'aprendizNombre'));
+        $laboresPersonalizadas = $this->laboresPersonalizadas();
+        return view('apicola::Aprendiz.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'aprendizNombre'));
     }
 
     /**
@@ -52,7 +53,8 @@ class InspeccionController extends Controller
             ->get();
         $enfermedadesDisponibles = $enfermedades->pluck('nombre')->toArray();
 
-        return view('apicola::Aprendiz.Colmenas.inspeccion', compact('selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'aprendizNombre'));
+        $laboresPersonalizadas = $this->laboresPersonalizadas();
+        return view('apicola::Aprendiz.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'aprendizNombre'));
     }
 
     /**
@@ -106,8 +108,9 @@ class InspeccionController extends Controller
             $visitasDb = $query->orderBy('registro_inspeccion.fecha', 'desc')->get();
 
             $enfermedades = DB::table('enfermedades_registro')->get()->groupBy('id_registro');
+            $laboresRegistro = $this->laboresPorRegistro();
 
-            return $visitasDb->map(function ($r) use ($enfermedades, $fullName, $nickname) {
+            return $visitasDb->map(function ($r) use ($laboresRegistro, $enfermedades, $fullName, $nickname) {
                 $enfs = $enfermedades->has($r->id_registro) 
                     ? $enfermedades[$r->id_registro]->pluck('nombre_enfermedad')->toArray() 
                     : [];
@@ -124,13 +127,12 @@ class InspeccionController extends Controller
                     'fecha' => \Carbon\Carbon::parse($r->fecha)->format('d/m/Y'),
                     'estadoGeneral' => $r->estado_colmena ?: 'Bueno',
                     'presenciaMiel' => $r->presencia_miel ? 'Bueno' : 'Regular',
-                    'mielKg' => (float)$r->miel_cosechada,
                     'reinaVista' => (bool)$r->reina_vista,
                     'reinaMarcada' => (bool)$r->reina_marcada,
                     'colorMarca' => $r->color_reina ?: 'Sin marcar',
                     'responsable' => $responsable,
                     'enfermedades' => $enfs,
-                    'labores' => [],
+                    'labores' => $laboresRegistro[$r->id_registro] ?? [],
                     'alimenSuministrada' => $r->alimentacion_suministrada ?: '',
                     'notas' => $r->observaciones ?: '',
                     'estado' => !empty($r->estado) ? $r->estado : (!empty($r->deleted_at) ? 'Inactiva' : 'Activa'),
@@ -142,14 +144,6 @@ class InspeccionController extends Controller
     }
 
     use \Modules\Apicola\Http\Controllers\Concerns\GuardaInspecciones;
-
-    /**
-     * El aprendiz firma con su propio nombre; no se agrega a la lista de responsables del administrador.
-     */
-    protected function responsableTexto(Request $request): string
-    {
-        return trim((string) $request->input('responsable'));
-    }
 
     private function nombreAprendiz(): string
     {
@@ -165,10 +159,6 @@ class InspeccionController extends Controller
      */
     public function store(Request $request)
     {
-        if (!$request->filled('responsable')) {
-            $request->merge(['responsable' => $this->nombreAprendiz()]);
-        }
-
         $this->validarInspeccion($request);
 
         $resuelto = $this->resolverColmena($request->input('colmena_code'));
@@ -190,6 +180,7 @@ class InspeccionController extends Controller
         ));
 
         $this->guardarEnfermedades($idRegistro, (array) $request->input('diseases', []));
+        $this->guardarLabores($idRegistro, (array) $request->input('tasks', []));
         Colmena::recalcularUltimaVisita($colmena->code);
 
         if ($request->wantsJson() || $request->ajax()) {
@@ -212,11 +203,8 @@ class InspeccionController extends Controller
             return response()->json(['success' => false, 'message' => 'Solo puedes editar las inspecciones que registraste tú.'], 403);
         }
 
-        if (!$request->filled('responsable')) {
-            $request->merge(['responsable' => $this->nombreAprendiz()]);
-        }
-
         $this->validarInspeccion($request);
+        $request->attributes->set('responsable_original', $this->responsableDe($registro));
 
         $resuelto = $this->resolverColmena($request->input('colmena_code'));
         if ($resuelto instanceof \Illuminate\Http\JsonResponse) {
@@ -231,6 +219,7 @@ class InspeccionController extends Controller
             ['updated_at' => now()]
         ));
         $this->guardarEnfermedades((int) $id, (array) $request->input('diseases', []));
+        $this->guardarLabores((int) $id, (array) $request->input('tasks', []));
 
         Colmena::recalcularUltimaVisita($colmena->code);
         if ($codigoAnterior && $codigoAnterior !== $colmena->code) {
@@ -351,35 +340,5 @@ class InspeccionController extends Controller
             'enfermedad' => $nueva,
             'data' => $all
         ], 201);
-    }
-
-    /**
-     * Eliminar una enfermedad del catálogo.
-     */
-    public function destroyEnfermedad($id)
-    {
-        try {
-            $enf = DB::table('apicola_enfermedades')->where('id', $id)->first();
-            if (!$enf) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Enfermedad no encontrada.'
-                ], 404);
-            }
-
-            DB::table('apicola_enfermedades')->where('id', $id)->delete();
-            $all = DB::table('apicola_enfermedades')->where('estado', 'Activa')->orderBy('nombre', 'asc')->get();
-
-            return response()->json([
-                'success' => true,
-                'message' => "Enfermedad \"{$enf->nombre}\" eliminada correctamente.",
-                'data' => $all
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al eliminar la enfermedad: ' . $e->getMessage()
-            ], 500);
-        }
     }
 }

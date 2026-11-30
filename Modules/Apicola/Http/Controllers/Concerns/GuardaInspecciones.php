@@ -12,12 +12,24 @@ use Illuminate\Support\Facades\DB;
 trait GuardaInspecciones
 {
     /**
-     * Nombre del responsable que se guarda en la inspección. Los administradores lo agregan a la lista
-     * compartida de responsables; el aprendiz puede sobrescribir este método.
+     * Responsable de la inspección: la cuenta que la registra. Al editar se conserva el original
+     * (el controlador lo deja en 'responsable_original').
      */
     protected function responsableTexto(Request $request): string
     {
-        return \Modules\Apicola\Entities\Responsable::registrar($request->input('responsable'));
+        return (string) ($request->attributes->get('responsable_original') ?: \Modules\Apicola\Entities\Responsable::delUsuario());
+    }
+
+    /**
+     * Nombre guardado en una inspección existente ("Responsable: Nombre | notas").
+     */
+    protected function responsableDe($registro): ?string
+    {
+        if (!empty($registro->observaciones) && preg_match('/Responsable:\s*([^|]+)/', $registro->observaciones, $m)) {
+            return trim($m[1]);
+        }
+
+        return null;
     }
 
     /**
@@ -29,20 +41,16 @@ trait GuardaInspecciones
             'registration_number' => 'required|string|max:50',
             'colmena_code' => 'required|string|max:50',
             'date' => 'required|date',
-            'responsable' => ['required', 'string', 'max:150', 'regex:/^[^\d]+$/'],
             'general_state' => 'required|in:Bueno,Regular,Malo',
             'honey_presence' => 'required|in:Bueno,Regular,Malo',
-            'harvested_honey_kg' => 'nullable|numeric|min:0',
             'queen_seen' => 'nullable|boolean',
             'queen_marked' => 'nullable|boolean',
             'queen_color' => 'nullable|string|max:50',
             'diseases' => 'nullable|array',
             'tasks' => 'nullable|array',
-            'feed_supplied' => ['nullable', 'string', 'max:150', 'regex:/^[^\d]*$/'],
+            'tasks.*' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
         ], [
-            'responsable.regex' => 'No se permiten números en el responsable. Solo se aceptan datos reales de personas.',
-            'feed_supplied.regex' => 'No se permiten números en la alimentación suministrada. Solo se permiten letras.',
         ]);
     }
 
@@ -86,6 +94,69 @@ trait GuardaInspecciones
         }
     }
 
+    /**
+     * Guarda las labores realizadas en la inspección (reemplaza las anteriores de ese registro).
+     */
+    protected function guardarLabores(int $idRegistro, array $labores): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('apicola_inspeccion_labores')) {
+            return;
+        }
+
+        DB::table('apicola_inspeccion_labores')->where('id_registro', $idRegistro)->delete();
+
+        $vistas = [];
+        foreach ($labores as $lab) {
+            $nombre = trim((string) $lab);
+            $clave = mb_strtolower($nombre);
+            if ($nombre === '' || mb_strlen($nombre) > 100 || isset($vistas[$clave])) {
+                continue;
+            }
+            $vistas[$clave] = true;
+            DB::table('apicola_inspeccion_labores')->insert([
+                'id_registro' => $idRegistro,
+                'nombre' => $nombre,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    /**
+     * Labores de cada inspección: id_registro => [nombres].
+     */
+    protected function laboresPorRegistro(): array
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('apicola_inspeccion_labores')) {
+            return [];
+        }
+
+        return DB::table('apicola_inspeccion_labores')->orderBy('id')->get()->groupBy('id_registro')
+            ->map(fn ($g) => $g->pluck('nombre')->all())->all();
+    }
+
+    /**
+     * Labores que ya se registraron alguna vez y no son de las predeterminadas: se ofrecen como opción
+     * en las siguientes inspecciones.
+     */
+    protected function laboresPersonalizadas(): array
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('apicola_inspeccion_labores')) {
+            return [];
+        }
+
+        $base = array_map('mb_strtolower', ['Aplicación de cera', 'Cambio de cuadros', 'Tratamiento sanitario', 'Limpieza']);
+        $lista = [];
+        foreach (DB::table('apicola_inspeccion_labores')->distinct()->orderBy('nombre')->pluck('nombre') as $nombre) {
+            $clave = mb_strtolower($nombre);
+            if (!in_array($clave, $base, true) && !isset($lista[$clave])) {
+                $lista[$clave] = $nombre;
+            }
+        }
+
+        return array_values($lista);
+    }
+
     protected function datosInspeccion(Request $request, $idColmena): array
     {
         $notas = $request->input('notes');
@@ -96,13 +167,11 @@ trait GuardaInspecciones
             'id_colmena' => $idColmena,
             'numero_registro' => $request->input('registration_number'),
             'fecha' => $request->input('date'),
-            'miel_cosechada' => $request->input('harvested_honey_kg') ?? 0,
             'estado_colmena' => $request->input('general_state') ?? 'Bueno',
             'presencia_miel' => ($request->input('honey_presence') === 'Bueno' || $request->input('honey_presence') == 1) ? 1 : 0,
             'reina_vista' => $request->boolean('queen_seen') ? 1 : 0,
             'reina_marcada' => $request->boolean('queen_marked') ? 1 : 0,
             'color_reina' => $request->input('queen_color') ?? 'Sin marcar',
-            'alimentacion_suministrada' => $request->input('feed_supplied'),
             'observaciones' => $observacionesFinal,
         ];
     }

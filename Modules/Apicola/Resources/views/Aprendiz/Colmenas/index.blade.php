@@ -7,11 +7,10 @@
 @endsection
 
 @section('styles')
-    <link rel="stylesheet" href="{{ asset('modules/apicola/css/aprendiz-colmenas.css') }}">
 @endsection
 
 @section('content')
-    <!-- Encabezado de la vista con perfil aprendiz -->
+    <!-- Encabezado de la vista -->
     <div class="ap-view-header-row">
         <div>
             <span class="ap-view-subtitle-tag">COLMENAS</span>
@@ -24,7 +23,7 @@
         <div class="ap-metric-card border-green">
             <div class="ap-metric-card-title">COLMENAS REGISTRADAS</div>
             <div class="ap-metric-card-num" id="colmenaMetricTotal">{{ $metrics['total'] ?? 0 }}</div>
-            <div class="ap-metric-card-sub">En apiarios activos</div>
+            <div class="ap-metric-card-sub">En todos los apiarios</div>
         </div>
 
         <div class="ap-metric-card border-green">
@@ -36,13 +35,13 @@
         <div class="ap-metric-card border-amber">
             <div class="ap-metric-card-title">EN REVISIÓN</div>
             <div class="ap-metric-card-num" id="colmenaMetricRevision">{{ $metrics['en_revision'] ?? 0 }}</div>
-            <div class="ap-metric-card-sub">Cría abierta / seguimiento</div>
+            <div class="ap-metric-card-sub">Requieren seguimiento</div>
         </div>
 
         <div class="ap-metric-card border-red">
             <div class="ap-metric-card-title">INACTIVAS</div>
             <div class="ap-metric-card-num" id="colmenaMetricInactivas">{{ $metrics['inactivas'] ?? 0 }}</div>
-            <div class="ap-metric-card-sub">No admiten visitas</div>
+            <div class="ap-metric-card-sub">Fuera de operación</div>
         </div>
     </div>
 
@@ -102,24 +101,21 @@
                     Mostrando <strong id="colmenasShownCount">8</strong> de <strong id="colmenasTotalCount">8</strong> colmenas
                 </div>
                 <div>
-                    Las colmenas se mantienen activas o en revisión para su seguimiento formativo.
+                    Gestión técnica de colmenas • Centro La Angostura
                 </div>
             </div>
         </div>
     </div>
-
-    <!-- Toast Notification -->
-    <div class="ap-toast" id="colmenaToast"></div>
 @endsection
 
 @section('modals')
     <!-- ==================== MODAL: DETALLE DE COLMENA ==================== -->
     <div class="ap-modal-backdrop" id="modalColmenaDetailBackdrop">
-        <div class="ap-modal-window" style="max-width: 480px;">
+        <div class="ap-modal-window">
             <div class="ap-modal-body">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
                     <div>
-                        <span class="ap-view-subtitle-tag" style="font-size:0.68rem;">DETALLE DE COLMENA</span>
+                        <span class="ap-view-subtitle-tag">DETALLE DE LA COLMENA</span>
                         <h2 class="ap-modal-title" id="colmenaDetailCode" style="margin-bottom:0;">COL-001</h2>
                     </div>
                     <button type="button" class="ap-modal-close-btn" onclick="closeColmenaDetailModal()" title="Cerrar">&times;</button>
@@ -160,7 +156,7 @@
 
                 <p id="colmenaDetailNotas" style="font-size:0.84rem; color:#475569; line-height:1.5; margin-bottom:1.5rem;"></p>
 
-                <div class="ap-modal-footer" style="justify-content:flex-end;">
+                <div class="ap-modal-footer" style="padding:0; border:none; justify-content:flex-end;">
                     <button type="button" class="ap-btn-modal-cancel" onclick="closeColmenaDetailModal()">Cerrar</button>
                 </div>
             </div>

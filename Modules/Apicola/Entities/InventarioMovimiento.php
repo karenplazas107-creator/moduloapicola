@@ -24,9 +24,9 @@ class InventarioMovimiento extends Model
     ];
 
     protected $casts = [
-        'cantidad' => 'integer',
-        'stock_anterior' => 'integer',
-        'stock_nuevo' => 'integer',
+        'cantidad' => 'float',
+        'stock_anterior' => 'float',
+        'stock_nuevo' => 'float',
         'fecha' => 'datetime',
     ];
 

@@ -154,6 +154,10 @@
                 SENA APÍCOLA - REPORTE OFICIAL DE PRODUCCIÓN DE MIEL
             @elseif($tipo === 'inspeccion')
                 SENA APÍCOLA - REPORTE OFICIAL DE INSPECCIONES DE COLMENAS
+            @elseif($tipo === 'traslados')
+                SENA APÍCOLA - REPORTE OFICIAL DE TRASLADOS DE COLMENAS ENTRE APIARIOS
+            @elseif($tipo === 'alimentacion')
+                SENA APÍCOLA - REPORTE OFICIAL DE ALIMENTACIÓN DE COLMENAS
             @elseif($tipo === 'colmenas')
                 SENA APÍCOLA - REPORTE OFICIAL DE ESTADO DE COLMENAS
             @elseif($tipo === 'bajas')
@@ -277,6 +281,78 @@
             <tr>
                 <td colspan="7" class="td-cell td-center" style="font-style: italic; color: #757575;">
                     No se encontraron inspecciones para los filtros aplicados.
+                </td>
+            </tr>
+        @endforelse
+
+        @for($i = count($data); $i < 6; $i++)
+            <tr>
+                <td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td>
+                <td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td>
+            </tr>
+        @endfor
+
+    @elseif($tipo === 'traslados')
+        <tr>
+            <th class="th-col" style="width: 110px;">Fecha</th>
+            <th class="th-col" style="width: 120px;">N.° Registro</th>
+            <th class="th-col" style="width: 110px;">Colmena</th>
+            <th class="th-col" style="width: 220px;">Apiario de origen</th>
+            <th class="th-col" style="width: 220px;">Apiario de destino</th>
+            <th class="th-col" style="width: 240px;">Motivo</th>
+            <th class="th-col" style="width: 180px;">Responsable</th>
+        </tr>
+
+        @forelse($data as $row)
+            <tr>
+                <td class="td-cell td-center">{{ $row['fecha'] ?? '' }}</td>
+                <td class="td-cell td-center">{{ $row['registro'] ?? '' }}</td>
+                <td class="td-cell td-center">{{ $row['colmena'] ?? '' }}</td>
+                <td class="td-cell td-left">{{ $row['origen'] ?? '' }}</td>
+                <td class="td-cell td-left">{{ $row['destino'] ?? '' }}</td>
+                <td class="td-cell td-left">{{ $row['motivo'] ?? '' }}</td>
+                <td class="td-cell td-left">{{ strtoupper($row['responsable'] ?? '') }}</td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="7" class="td-cell td-center" style="font-style: italic; color: #757575;">
+                    No se encontraron traslados para los filtros aplicados.
+                </td>
+            </tr>
+        @endforelse
+
+        @for($i = count($data); $i < 6; $i++)
+            <tr>
+                <td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td>
+                <td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td>
+            </tr>
+        @endfor
+
+    @elseif($tipo === 'alimentacion')
+        <tr>
+            <th class="th-col" style="width: 110px;">Fecha</th>
+            <th class="th-col" style="width: 120px;">N.° Registro</th>
+            <th class="th-col" style="width: 110px;">Colmena</th>
+            <th class="th-col" style="width: 220px;">Alimento</th>
+            <th class="th-col" style="width: 140px;">Cantidad</th>
+            <th class="th-col" style="width: 150px;">Origen</th>
+            <th class="th-col" style="width: 180px;">Responsable</th>
+        </tr>
+
+        @forelse($data as $row)
+            <tr>
+                <td class="td-cell td-center">{{ $row['fecha'] ?? '' }}</td>
+                <td class="td-cell td-center">{{ $row['registro'] ?? '' }}</td>
+                <td class="td-cell td-center">{{ $row['colmena'] ?? '' }}</td>
+                <td class="td-cell td-left">{{ $row['alimento'] ?? '' }}</td>
+                <td class="td-cell td-right">{{ rtrim(rtrim(number_format((float)($row['cantidad'] ?? 0), 3, ',', '.'), '0'), ',') }} {{ $row['unidad'] ?? '' }}</td>
+                <td class="td-cell td-center">{{ $row['origen'] ?? '' }}</td>
+                <td class="td-cell td-left">{{ strtoupper($row['responsable'] ?? '') }}</td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="7" class="td-cell td-center" style="font-style: italic; color: #757575;">
+                    No se encontraron alimentaciones para los filtros aplicados.
                 </td>
             </tr>
         @endforelse
@@ -513,6 +589,35 @@
         <tr>
             <td class="td-resumen-label">Estado "Malo"</td>
             <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_filter($data, fn($r) => strcasecmp($r['estado'] ?? '', 'Malo') === 0)) }}</td>
+            <td colspan="{{ $totalCols - 2 }}"></td>
+        </tr>
+
+    @elseif($tipo === 'traslados')
+        <tr>
+            <td class="td-resumen-label">Traslados registrados</td>
+            <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_unique(array_column($data, 'registro'))) }}</td>
+            <td colspan="{{ $totalCols - 2 }}"></td>
+        </tr>
+        <tr>
+            <td class="td-resumen-label">Colmenas trasladadas</td>
+            <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_unique(array_column($data, 'colmena'))) }}</td>
+            <td colspan="{{ $totalCols - 2 }}"></td>
+        </tr>
+
+    @elseif($tipo === 'alimentacion')
+        <tr>
+            <td class="td-resumen-label">Alimentaciones registradas</td>
+            <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_unique(array_column($data, 'registro'))) }}</td>
+            <td colspan="{{ $totalCols - 2 }}"></td>
+        </tr>
+        <tr>
+            <td class="td-resumen-label">Colmenas alimentadas</td>
+            <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_unique(array_column($data, 'colmena'))) }}</td>
+            <td colspan="{{ $totalCols - 2 }}"></td>
+        </tr>
+        <tr>
+            <td class="td-resumen-label">Alimentos distintos</td>
+            <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_unique(array_column($data, 'alimento'))) }}</td>
             <td colspan="{{ $totalCols - 2 }}"></td>
         </tr>
 

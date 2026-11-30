@@ -40,19 +40,15 @@ class ApiarioController extends Controller
             'colmenas' => Colmena::count(),
         ];
 
-        // Lista compartida de responsables (la misma en apiarios, colmenas e inspecciones)
-        $responsablesSugeridos = Responsable::todos();
-
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
                 'data' => $apiariosFormatted,
                 'metrics' => $metrics,
-                'responsables' => $responsablesSugeridos,
             ]);
         }
 
-        return view('apicola::Admin.Apiario.index', compact('apiarios', 'apiariosFormatted', 'metrics', 'responsablesSugeridos'));
+        return view('apicola::Admin.Apiario.index', compact('apiarios', 'apiariosFormatted', 'metrics'));
     }
 
     /**
@@ -63,14 +59,12 @@ class ApiarioController extends Controller
         try {
             $validated = $request->validate([
                 'nombre_apiario' => ['required', 'string', 'max:100', 'regex:/^[^0-9]+$/u'],
-                'responsable' => ['required', 'string', 'max:150', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/u'],
                 'latitud' => 'required|numeric|between:-90,90',
                 'longitud' => 'required|numeric|between:-180,180',
                 'estado' => 'required|string|in:Activo,Inactivo',
                 'colmenas' => 'required|integer|min:0',
             ], [
                 'nombre_apiario.regex' => 'El nombre del apiario es inválido: no puede contener números, solo texto.',
-                'responsable.regex' => 'El responsable es inválido: no puede contener números, solo nombres reales de personas.',
                 'latitud.numeric' => 'La latitud es inválida: no puede contener letras, solo números reales.',
                 'latitud.between' => 'La latitud debe estar en un rango geográfico real entre -90 y 90.',
                 'longitud.numeric' => 'La longitud es inválida: no puede contener letras, solo números reales.',
@@ -82,7 +76,8 @@ class ApiarioController extends Controller
                 : (auth()->check() ? auth()->user()->nickname : 'Sin asignar');
 
             $nombre = trim($validated['nombre_apiario']);
-            $responsable = !empty($validated['responsable']) ? Responsable::registrar($validated['responsable']) : $currentUserName;
+            // El responsable es siempre la cuenta que registra el apiario
+            $responsable = Responsable::delUsuario();
 
             $apiario = Apiario::create([
                 'nombre_apiario' => $nombre,
@@ -144,14 +139,12 @@ class ApiarioController extends Controller
 
             $validated = $request->validate([
                 'nombre_apiario' => ['required', 'string', 'max:100', 'regex:/^[^0-9]+$/u'],
-                'responsable' => ['required', 'string', 'max:150', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/u'],
                 'latitud' => 'nullable|numeric|between:-90,90',
                 'longitud' => 'nullable|numeric|between:-180,180',
                 'estado' => 'nullable|string|in:Activo,Inactivo',
                 'colmenas' => 'nullable|integer|min:0',
             ], [
                 'nombre_apiario.regex' => 'El nombre del apiario es inválido: no puede contener números, solo texto.',
-                'responsable.regex' => 'El responsable es inválido: no puede contener números, solo nombres reales de personas.',
                 'latitud.numeric' => 'La latitud es inválida: no puede contener letras, solo números reales.',
                 'latitud.between' => 'La latitud debe estar en un rango geográfico real entre -90 y 90.',
                 'longitud.numeric' => 'La longitud es inválida: no puede contener letras, solo números reales.',
@@ -168,7 +161,8 @@ class ApiarioController extends Controller
                 ? trim(auth()->user()->person->first_name . ' ' . auth()->user()->person->first_last_name)
                 : (auth()->check() ? auth()->user()->nickname : 'Sin asignar');
 
-            $responsable = !empty($validated['responsable']) ? Responsable::registrar($validated['responsable']) : ($apiario->responsable ?? $currentUserName);
+            // Al editar se conserva el responsable original
+            $responsable = $apiario->responsable ?: Responsable::delUsuario();
 
             $apiario->update([
                 'nombre_apiario' => $newNombre,
@@ -266,75 +260,6 @@ class ApiarioController extends Controller
             'isSena' => (bool) (stripos($a->nombre_apiario, 'sena') !== false || stripos($a->nombre_apiario, 'angostura') !== false),
             'notas' => 'Apiario registrado en la base de datos MySQL (tabla apiario).',
         ];
-    }
-
-    /**
-     * Mueve las colmenas seleccionadas de este apiario a otro apiario.
-     */
-    public function moverColmenas(Request $request, $id)
-    {
-        $origen = Apiario::findOrFail($id);
-
-        $validated = $request->validate([
-            'colmena_ids' => ['required', 'array', 'min:1'],
-            'colmena_ids.*' => ['integer'],
-            'destino_id' => ['required', 'integer'],
-        ], [
-            'colmena_ids.required' => 'Selecciona al menos una colmena para mover.',
-            'colmena_ids.min' => 'Selecciona al menos una colmena para mover.',
-            'destino_id.required' => 'Selecciona el apiario de destino.',
-        ]);
-
-        $destino = Apiario::find($validated['destino_id']);
-        if (!$destino || $destino->id_apiarios === $origen->id_apiarios) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Selecciona un apiario de destino distinto al actual.',
-            ], 422);
-        }
-
-        // Solo se mueven colmenas que realmente pertenecen a este apiario
-        $colmenas = Colmena::where('apiario_id', $origen->id_apiarios)
-            ->whereIn('id', $validated['colmena_ids'])
-            ->get();
-
-        if ($colmenas->isEmpty()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Las colmenas seleccionadas no pertenecen a este apiario.',
-            ], 422);
-        }
-
-        foreach ($colmenas as $colmena) {
-            $colmena->update([
-                'apiario_id' => $destino->id_apiarios,
-                'apiario_name' => $destino->nombre_apiario,
-            ]);
-
-            // Mantener sincronizada la tabla física 'colmenas'
-            try {
-                \Illuminate\Support\Facades\DB::table('colmenas')
-                    ->where('codigo', $colmena->code)
-                    ->update(['id_apiario' => $destino->id_apiarios, 'updated_at' => now()]);
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("No se pudo sincronizar la colmena {$colmena->code}: " . $e->getMessage());
-            }
-        }
-
-        $n = $colmenas->count();
-
-        return response()->json([
-            'success' => true,
-            'message' => ($n === 1 ? '1 colmena movida' : "{$n} colmenas movidas") . " de \"{$origen->nombre_apiario}\" a \"{$destino->nombre_apiario}\".",
-            'origen' => $this->formatear($origen->fresh()),
-            'destino' => $this->formatear($destino->fresh()),
-            'metrics' => [
-                'total' => Apiario::count(),
-                'activos' => Apiario::activos()->count(),
-                'inactivos' => Apiario::inactivos()->count(),
-                'colmenas' => Colmena::count(),
-            ],
-        ]);
     }
 
     /**

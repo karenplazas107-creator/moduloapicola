@@ -1644,3 +1644,18 @@
                 grid-template-columns: 1fr;
             }
         }
+
+        /* Los códigos, fechas y botones de acción de las tablas no se parten en dos líneas */
+        .ap-table td:first-child {
+            white-space: nowrap;
+        }
+
+        .ap-table .ap-actions-group {
+            flex-wrap: nowrap;
+            gap: 4px;
+        }
+
+        .ap-table .ap-status-badge {
+            white-space: nowrap;
+        }
+

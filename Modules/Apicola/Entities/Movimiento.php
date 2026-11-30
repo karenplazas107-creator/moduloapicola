@@ -29,7 +29,7 @@ class Movimiento extends Model
     protected $casts = [
         'fecha' => 'date',
         'total_productos' => 'integer',
-        'total_unidades' => 'integer',
+        'total_unidades' => 'float',
     ];
 
     /**

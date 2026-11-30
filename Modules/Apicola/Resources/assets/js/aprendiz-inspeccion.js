@@ -15,16 +15,6 @@
         updateInspeccionMetrics();
     });
 
-    function showToast(msg) {
-        const toast = document.getElementById('inspeccionToast');
-        if (!toast) return;
-        toast.textContent = msg;
-        toast.style.display = 'block';
-        setTimeout(() => {
-            toast.style.display = 'none';
-        }, 3200);
-    }
-
     function changeActiveColmena(newCode) {
         activeColmena = newCode;
         const curEl = document.getElementById('currentColmenaCode');
@@ -47,11 +37,15 @@
         const filtered = getFilteredVisitas();
         const activeVisitas = filtered.filter(v => v.estado !== 'Inactiva');
         const totalVisitas = filtered.length;
-        const mielAcumulada = activeVisitas.reduce((sum, v) => sum + (parseFloat(v.mielKg) || 0), 0);
         const alertasSanitarias = activeVisitas.filter(v => v.enfermedades && v.enfermedades.length > 0).length;
 
         document.getElementById('metricTotalVisitas').textContent = totalVisitas;
-        document.getElementById('metricMielTotal').textContent = mielAcumulada.toFixed(1).replace('.', ',');
+        const fechasVisitas = activeVisitas.map(v => parseDateDMY(v.fecha)).filter(Boolean);
+        const ultima = fechasVisitas.length ? new Date(Math.max(...fechasVisitas)) : null;
+        const elUltima = document.getElementById('metricUltimaVisita');
+        if (elUltima) elUltima.textContent = ultima
+            ? `${String(ultima.getDate()).padStart(2, '0')}/${String(ultima.getMonth() + 1).padStart(2, '0')}/${ultima.getFullYear()}`
+            : '—';
         document.getElementById('metricAlertasTotal').textContent = alertasSanitarias;
 
         const fIni = document.getElementById('filterFechaInicio')?.value;
@@ -61,7 +55,6 @@
         } else {
             document.getElementById('visitasSummaryText').textContent = `${totalVisitas} visitas registradas`;
         }
-        document.getElementById('mielHarvestSummaryText').textContent = `Total cosechado: ${mielAcumulada.toFixed(1).replace('.', ',')} kg`;
     }
 
     function parseDateDMY(dmyStr) {
@@ -129,7 +122,7 @@
         if (items.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="8" style="text-align:center; padding: 2.5rem 1rem; color: #94a3b8;">
+                    <td colspan="7" style="text-align:center; padding: 2.5rem 1rem; color: #94a3b8;">
                         <i class="fas fa-search" style="font-size: 1.5rem; margin-bottom: 0.5rem; display:block;"></i>
                         No se encontraron visitas registradas en el rango de fechas seleccionado.
                     </td>
@@ -160,7 +153,6 @@
                 </td>
                 <td style="color: #334155;">${v.estadoGeneral}</td>
                 <td style="color: #334155;">${v.presenciaMiel}</td>
-                <td style="color: #0f172a; font-weight: 700;">${parseFloat(v.mielKg).toFixed(1)}</td>
                 <td>${enfermedadesHtml}</td>
                 <td style="color: #334155;">${v.responsable}</td>
                 <td style="text-align: center;">
@@ -175,19 +167,73 @@
     }
 
     // ==================== MODAL DE NUEVA / EDITAR VISITA ====================
+    function pintarSelectEstado(sel) {
+        if (!sel) return;
+        const colores = { Bueno: '#047857', Regular: '#b45309', Malo: '#b91c1c' };
+        sel.style.color = colores[sel.value] || '#0f172a';
+    }
+
     function setEstadoGeneral(val) {
-        document.getElementById('modalVisitaEstadoGeneral').value = val;
-        document.getElementById('btnEstGenBueno').className = 'ap-status-pill-btn' + (val === 'Bueno' ? ' selected-bueno' : '');
-        document.getElementById('btnEstGenRegular').className = 'ap-status-pill-btn' + (val === 'Regular' ? ' selected-regular' : '');
-        document.getElementById('btnEstGenMalo').className = 'ap-status-pill-btn' + (val === 'Malo' ? ' selected-malo' : '');
+        const sel = document.getElementById('modalVisitaEstadoGeneral');
+        if (sel) { sel.value = val || 'Bueno'; pintarSelectEstado(sel); }
     }
 
     function setPresenciaMiel(val) {
-        document.getElementById('modalVisitaPresenciaMiel').value = val;
-        document.getElementById('btnPresMielBueno').className = 'ap-status-pill-btn' + (val === 'Bueno' ? ' selected-bueno' : '');
-        document.getElementById('btnPresMielRegular').className = 'ap-status-pill-btn' + (val === 'Regular' ? ' selected-regular' : '');
-        document.getElementById('btnPresMielMalo').className = 'ap-status-pill-btn' + (val === 'Malo' ? ' selected-malo' : '');
+        const sel = document.getElementById('modalVisitaPresenciaMiel');
+        if (sel) { sel.value = val || 'Bueno'; pintarSelectEstado(sel); }
     }
+
+    // ==================== PANELES: REINA / ENFERMEDADES / LABORES ====================
+    function abrirPanelInspeccion(id) {
+        document.getElementById(id)?.classList.add('is-open');
+    }
+
+    function cerrarPanelInspeccion(id) {
+        document.getElementById(id)?.classList.remove('is-open');
+        actualizarResumenesInspeccion();
+    }
+
+    // Resume en cada tarjeta lo que se registró en su ventana (reina, enfermedades, labores)
+    function actualizarResumenesInspeccion() {
+        const poner = (idTexto, texto, lleno) => {
+            const el = document.getElementById(idTexto);
+            if (el) { el.textContent = texto; el.title = texto; }
+            const card = document.getElementById(idTexto.replace('resumen', 'cardResumen'));
+            if (!card) return;
+            card.classList.toggle('is-filled', !!lleno);
+            const btn = card.querySelector('.insp-resumen-btn');
+            if (btn) btn.innerHTML = lleno ? '<i class="fas fa-pen"></i> Editar' : '<i class="fas fa-plus"></i> Registrar';
+        };
+        const marcados = (sel) => Array.from(document.querySelectorAll(sel)).map(cb => cb.value);
+
+        // Reina
+        const vista = !!document.getElementById('chkSeVioReina')?.checked;
+        const marcada = !!document.getElementById('chkEstaMarcada')?.checked;
+        const color = document.getElementById('modalVisitaColorMarca')?.value || 'Sin marcar';
+        const hayColor = color && color !== 'Sin marcar' && color !== 'Otro';
+        const reina = [];
+        if (vista) reina.push('Vista');
+        if (marcada) reina.push(hayColor ? `marcada (${color})` : 'marcada');
+        else if (hayColor) reina.push(`color ${color}`);
+        poner('resumenReina', reina.length ? reina.join(' · ') : 'Sin registrar', reina.length > 0);
+
+        // Enfermedades
+        const enf = marcados('input[name="enfermedades"]:checked');
+        poner('resumenEnfermedades', enf.length ? `${enf.length}: ${enf.join(', ')}` : 'Ninguna detectada', enf.length > 0);
+
+        // Labores
+        const lab = marcados('input[name="labores"]:checked');
+        poner('resumenLabores', lab.length ? `${lab.length}: ${lab.join(', ')}` : 'Ninguna registrada', lab.length > 0);
+    }
+
+    document.addEventListener('change', (e) => {
+        if (e.target && e.target.closest && e.target.closest('.insp-panel')) actualizarResumenesInspeccion();
+    });
+
+    window.pintarSelectEstado = pintarSelectEstado;
+    window.abrirPanelInspeccion = abrirPanelInspeccion;
+    window.cerrarPanelInspeccion = cerrarPanelInspeccion;
+    window.actualizarResumenesInspeccion = actualizarResumenesInspeccion;
 
     function toggleCheckboxCard(checkbox, labelId) {
         const lbl = document.getElementById(labelId);
@@ -663,9 +709,6 @@
         const todayIso = new Date().toISOString().split('T')[0];
         document.getElementById('modalVisitaFecha').value = todayIso;
         document.getElementById('modalVisitaColmena').value = activeColmena || '';
-        document.getElementById('modalVisitaResponsable').value = window.AprendizInspeccionConfig?.currentUserName || document.getElementById('modalVisitaResponsable')?.value || 'Aprendiz';
-        document.getElementById('modalVisitaMielKg').value = '';
-        document.getElementById('modalVisitaAlimentacion').value = '';
         document.getElementById('modalVisitaObservaciones').value = '';
 
         setEstadoGeneral('Bueno');
@@ -722,6 +765,7 @@
         const errNewLab = document.getElementById('errorNuevaLaborAprendiz') || document.getElementById('errorNuevaLabor');
         if (errNewLab) errNewLab.style.display = 'none';
 
+        actualizarResumenesInspeccion();
         document.getElementById('modalVisitaBackdrop').classList.add('is-open');
     }
 
@@ -733,9 +777,6 @@
         document.getElementById('modalVisitaId').value = item.id;
         document.getElementById('modalVisitaFecha').value = toIsoDate(item.fecha);
         document.getElementById('modalVisitaColmena').value = item.colmena;
-        document.getElementById('modalVisitaResponsable').value = item.responsable;
-        document.getElementById('modalVisitaMielKg').value = item.mielKg;
-        document.getElementById('modalVisitaAlimentacion').value = item.alimenSuministrada || '';
         document.getElementById('modalVisitaObservaciones').value = item.notas || '';
 
         setEstadoGeneral(item.estadoGeneral);
@@ -838,6 +879,7 @@
         });
         if (chkLabOtra) toggleLaborOtra(chkLabOtra);
 
+        actualizarResumenesInspeccion();
         document.getElementById('modalVisitaBackdrop').classList.add('is-open');
     }
 
@@ -852,10 +894,10 @@
         const rawFecha = document.getElementById('modalVisitaFecha').value.trim();
         const fecha = toDmyDate(rawFecha) || rawFecha;
         const colmena = document.getElementById('modalVisitaColmena').value.trim();
-        const responsable = document.getElementById('modalVisitaResponsable').value.trim();
+        // Nombre de la cuenta, para mostrar la fila nueva (el servidor lo guarda por su cuenta)
+        const responsable = window.AprendizInspeccionConfig?.currentUserName || 'Aprendiz';
         const estadoGeneral = document.getElementById('modalVisitaEstadoGeneral').value;
         const presenciaMiel = document.getElementById('modalVisitaPresenciaMiel').value;
-        const mielKg = parseFloat(document.getElementById('modalVisitaMielKg').value) || 0;
         
         const reinaVista = document.getElementById('chkSeVioReina').checked;
         const reinaMarcada = document.getElementById('chkEstaMarcada').checked;
@@ -987,10 +1029,8 @@
             registration_number: regNumber,
             colmena_code: colmena,
             date: formattedIso,
-            responsable: responsable,
             general_state: estadoGeneral,
             honey_presence: presenciaMiel,
-            harvested_honey_kg: mielKg,
             queen_seen: reinaVista,
             queen_marked: reinaMarcada,
             queen_color: colorMarca,
@@ -1035,7 +1075,7 @@
 
         if (itemExistente) {
             Object.assign(itemExistente, {
-                fecha, colmena, responsable, estadoGeneral, presenciaMiel, mielKg,
+                fecha, colmena, estadoGeneral, presenciaMiel,
                 reinaVista, reinaMarcada, colorMarca, enfermedades, labores,
                 alimenSuministrada, notas
             });
@@ -1044,7 +1084,7 @@
             inspeccionesList.unshift({
                 id: respuesta.id_registro,
                 regNumber: regNumber,
-                colmena, fecha, estadoGeneral, presenciaMiel, mielKg, enfermedades, responsable,
+                colmena, fecha, estadoGeneral, presenciaMiel, enfermedades, responsable,
                 reinaVista, reinaMarcada, colorMarca, labores, alimenSuministrada, notas,
                 estado: 'Activa'
             });
@@ -1122,7 +1162,6 @@
         badgeMiel.textContent = item.presenciaMiel;
         badgeMiel.className = 'ap-status-badge ' + (item.presenciaMiel === 'Bueno' ? 'bueno' : (item.presenciaMiel === 'Regular' ? 'regular' : 'alerta'));
 
-        document.getElementById('detailVisitaMielKg').textContent = `${parseFloat(item.mielKg).toFixed(1)} kg`;
         document.getElementById('detailVisitaResp').textContent = item.responsable;
 
         const badgeEnf = document.getElementById('detailVisitaEnfermedades');

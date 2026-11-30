@@ -64,27 +64,15 @@ class ColmenaController extends Controller
         $tiposAbejaDb = Colmena::whereNotNull('tipo_abeja')->where('tipo_abeja', '!=', '')->distinct()->pluck('tipo_abeja')->toArray();
         $tiposAbeja = array_values(array_unique(array_filter(array_merge($tiposAbejaBase, $tiposAbejaDb))));
 
-        // Personas y usuarios registrados en el sistema ERP para sugerencias de responsables
-        $usuariosDb = \Illuminate\Support\Facades\DB::table('users')
-            ->leftJoin('people', 'users.person_id', '=', 'people.id')
-            ->select('users.nickname', 'people.first_name', 'people.first_last_name')
-            ->get()
-            ->map(function ($u) {
-                $nombreCompleto = trim(($u->first_name ?? '') . ' ' . ($u->first_last_name ?? ''));
-                return $nombreCompleto ?: $u->nickname;
-            })
-            ->filter();
+        // Historial y motivos de los traslados entre apiarios
+        $trasladosInit = [];
+        $motivosTraslado = \Modules\Apicola\Entities\Traslado::MOTIVOS_BASE;
+        if (\Illuminate\Support\Facades\Schema::hasTable('apicola_colmena_traslados')) {
+            $trasladosInit = \Modules\Apicola\Entities\Traslado::orderByDesc('fecha')->orderByDesc('id')->get()->map->paraVista()->values()->all();
+            $motivosTraslado = \Modules\Apicola\Entities\Traslado::motivos();
+        }
 
-        $responsablesColmenas = Colmena::whereNotNull('responsable')->where('responsable', '!=', '')->distinct()->pluck('responsable');
-        $responsablesApiarios = Apiario::whereNotNull('responsable')->where('responsable', '!=', '')->distinct()->pluck('responsable');
-
-        $currentUser = auth()->check() && auth()->user()->person
-            ? trim(auth()->user()->person->first_name . ' ' . auth()->user()->person->first_last_name)
-            : (auth()->check() ? auth()->user()->nickname : '');
-
-        $responsablesSugeridos = Responsable::todos();
-
-        return view('apicola::Admin.Colmenas.index', compact('colmenas', 'metrics', 'apiarios', 'tiposAbeja', 'responsablesSugeridos'));
+        return view('apicola::Admin.Colmenas.index', compact('colmenas', 'metrics', 'apiarios', 'tiposAbeja', 'trasladosInit', 'motivosTraslado'));
     }
 
     /**
@@ -97,19 +85,18 @@ class ColmenaController extends Controller
         $validated = $request->validate([
             'code' => ['required', 'string', 'regex:' . self::FORMATO_CODIGO, 'unique:apicola_colmenas,code'],
             'apiario_name' => 'required|string|max:150',
-            'responsable' => ['required', 'string', 'max:150', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/u'],
             'tipo_abeja' => 'nullable|string|max:150',
             'installation_date' => 'required|date',
             'last_visit_date' => 'nullable|date',
             'status' => 'required|in:Activa,En revisión,Inactiva',
             'notes' => 'nullable|string',
         ], [
-            'responsable.regex' => 'El responsable es inválido: no puede contener números, solo nombres reales de personas.',
             'code.regex' => self::MENSAJE_CODIGO,
             'code.unique' => 'Ya existe una colmena o núcleo con ese código.',
         ]);
 
-        $validated['responsable'] = Responsable::registrar($validated['responsable']);
+        // El responsable es siempre la cuenta que registra la colmena
+        $validated['responsable'] = Responsable::delUsuario();
 
         if (empty($validated['last_visit_date'])) {
             $validated['last_visit_date'] = $validated['installation_date'];
@@ -183,19 +170,18 @@ class ColmenaController extends Controller
         $validated = $request->validate([
             'code' => ['required', 'string', 'regex:' . self::FORMATO_CODIGO, 'unique:apicola_colmenas,code,' . $colmena->id],
             'apiario_name' => 'required|string|max:150',
-            'responsable' => ['required', 'string', 'max:150', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/u'],
             'tipo_abeja' => 'nullable|string|max:150',
             'installation_date' => 'required|date',
             'last_visit_date' => 'nullable|date',
             'status' => 'required|in:Activa,En revisión,Inactiva',
             'notes' => 'nullable|string',
         ], [
-            'responsable.regex' => 'El responsable es inválido: no puede contener números, solo nombres reales de personas.',
             'code.regex' => self::MENSAJE_CODIGO,
             'code.unique' => 'Ya existe una colmena o núcleo con ese código.',
         ]);
 
-        $validated['responsable'] = Responsable::registrar($validated['responsable']);
+        // Al editar se conserva el responsable original
+        $validated['responsable'] = $colmena->responsable ?: Responsable::delUsuario();
 
         // Si la colmena pasa a Inactiva desde el formulario, el motivo es obligatorio
         $motivoBaja = ($validated['status'] === 'Inactiva' && $colmena->status !== 'Inactiva')

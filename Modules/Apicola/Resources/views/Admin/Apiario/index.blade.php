@@ -130,37 +130,6 @@
                         </span>
                     </div>
 
-                    <!-- 2. Responsable -->
-                    <div class="ap-form-field">
-                        <label class="ap-field-label" for="modalApiarioRespSelect">RESPONSABLE</label>
-                        <select id="modalApiarioRespSelect" class="ap-field-input" onchange="handleApiarioRespSelect(this.value)" required style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; color: #0f172a; background: #ffffff;">
-                            <option value="" disabled selected>Selecciona un responsable...</option>
-                            @foreach(($responsablesSugeridos ?? ['SERGIO BARRERA']) as $resp)
-                            <option value="{{ $resp }}">{{ $resp }}</option>
-                            @endforeach
-                            <option value="__otro__" style="color: #047857; font-weight: 700;">➕ Añadir a otro...</option>
-                        </select>
-
-                        <!-- Contenedor para añadir a otro responsable -->
-                        <div id="containerOtroRespApiario" style="display: none; margin-top: 8px; background: #f0fdf4; padding: 10px; border-radius: 10px; border: 1px solid #bbf7d0;">
-                            <label style="display: block; font-size: 0.72rem; font-weight: 700; color: #166534; margin-bottom: 4px; text-transform: uppercase;">Nombre del nuevo responsable:</label>
-                            <div style="display: flex; gap: 6px;">
-                                <input type="text" id="modalApiarioOtroRespInput" class="ap-field-input" placeholder="Escribe el nombre del nuevo responsable..." style="flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.85rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumeros(this, 'errorNumeroResp')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarOtroResponsableApiario();}">
-                                <button type="button" onclick="confirmarOtroResponsableApiario()" style="background: #047857; color: #ffffff; border: none; padding: 7px 12px; border-radius: 8px; font-size: 0.80rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                                    <i class="fas fa-plus"></i> Usar este
-                                </button>
-                            </div>
-                            <span id="errorNumeroResp" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;">
-                                <i class="fas fa-circle-exclamation"></i> Responsable inválido: no se permiten números, solo nombres reales de personas.
-                            </span>
-                            <span style="display: block; font-size: 0.70rem; color: #15803d; margin-top: 4px;">Debes ingresar solo nombres reales de personas (sin números).</span>
-                        </div>
-
-                        <!-- Input oculto para enviar al backend -->
-                        <input type="hidden" id="modalApiarioResp" value="" required>
-
-                    </div>
-
                     <!-- 3. Estado -->
                     <div class="ap-form-field">
                         <label class="ap-field-label">ESTADO</label>
@@ -176,38 +145,8 @@
                         <label class="ap-field-label" id="modalApiarioColmenasLabel" for="modalApiarioColmenas">COLMENAS ASOCIADAS</label>
                         <input type="number" id="modalApiarioColmenas" class="ap-field-input" min="0" value="0" readonly style="background-color: #f8fafc; cursor: not-allowed;" title="El conteo de colmenas se calcula automáticamente">
                         <p class="ap-field-hint" style="font-size:0.75rem; color:#64748b; margin-top:3px;">
-                            <i class="fas fa-info-circle"></i> Las colmenas se asocian y gestionan desde el módulo de <strong>Colmenas</strong>.
+                            <i class="fas fa-info-circle"></i> Las colmenas se asocian y gestionan desde el módulo de <strong>Colmenas</strong>; para pasarlas a otro apiario usa el botón <strong>Traslados</strong> de ese módulo.
                         </p>
-
-                        <!-- Reubicar colmenas en otro apiario (solo al editar) -->
-                        <style>
-                            .ap-mover-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1.5px solid #e2e8f0; border-radius: 10px; background: #ffffff; font-size: 0.84rem; font-weight: 600; color: #334155; cursor: pointer; transition: all 0.15s ease; }
-                            .ap-mover-chip:hover { border-color: #86efac; }
-                            .ap-mover-chip.is-checked { border-color: #047857; background: #ecfdf5; color: #065f46; }
-                            .ap-mover-chip input { accent-color: #047857; margin: 0; }
-                        </style>
-                        <div id="seccionMoverColmenas" style="display: none; margin-top: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
-                                <span style="font-size: 0.76rem; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.04em;">
-                                    <i class="fas fa-right-left" style="color: #047857;"></i> Mover colmenas a otro apiario
-                                </span>
-                                <label style="font-size: 0.78rem; color: #475569; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                    <input type="checkbox" id="chkMoverTodas" onchange="toggleTodasMoverColmenas(this.checked)"> Seleccionar todas
-                                </label>
-                            </div>
-
-                            <div id="listaMoverColmenas" style="display: flex; flex-wrap: wrap; gap: 8px; max-height: 150px; overflow-y: auto; margin-bottom: 10px;"></div>
-
-                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                                <select id="selectDestinoMoverColmenas" class="ap-field-input" style="flex: 1; min-width: 180px;"></select>
-                                <button type="button" id="btnMoverColmenas" onclick="moverColmenasSeleccionadas()" class="ap-btn-solid-green" style="padding: 8px 16px; font-weight: 800; border-radius: 10px; white-space: nowrap;">
-                                    <i class="fas fa-right-left"></i> Mover seleccionadas
-                                </button>
-                            </div>
-                            <p class="ap-field-hint" style="font-size: 0.74rem; color: #64748b; margin: 6px 0 0;">
-                                Marca las colmenas y elige el apiario de destino. El cambio se aplica al instante.
-                            </p>
-                        </div>
                     </div>
 
                     <!-- 5. Ubicación Geográfica -->
@@ -322,8 +261,6 @@
 <script>
     window.ApiariosConfig = {
         apiariosList: @json($apiariosFormatted ?? []),
-        responsables: @json($responsablesSugeridos ?? []),
-        responsablesUrl: "{{ route('apicola.admin.responsables.store') }}",
         currentUserName: "{{ auth()->check() && auth()->user()->person ? trim(auth()->user()->person->first_name . ' ' . auth()->user()->person->first_last_name) : (auth()->check() ? auth()->user()->nickname : '') }}",
         baseUrl: "{{ url('apicola/apiarios') }}",
         storeUrl: "{{ route('apicola.admin.apiarios.store') }}",

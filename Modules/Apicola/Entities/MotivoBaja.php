@@ -21,6 +21,7 @@ class MotivoBaja extends Model
         'colmena' => 'Colmena',
         'inspeccion' => 'Inspección',
         'produccion' => 'Producción',
+        'alimentacion' => 'Alimentación',
         'inventario' => 'Inventario',
         'calendario' => 'Calendario floral',
         'enfermedad' => 'Enfermedad',

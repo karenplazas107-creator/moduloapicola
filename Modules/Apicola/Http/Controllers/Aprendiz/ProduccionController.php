@@ -23,22 +23,7 @@ class ProduccionController extends AdminProduccionController
 
     public function store(Request $request)
     {
-        // El aprendiz firma con su propio nombre
-        $user = auth()->user();
-        $nombre = $user?->person
-            ? trim($user->person->first_name . ' ' . $user->person->first_last_name)
-            : ($user->nickname ?? 'Aprendiz');
-        $request->merge(['responsable' => $nombre]);
-
         return parent::store($request);
-    }
-
-    /**
-     * El aprendiz no agrega su nombre a la lista de responsables compartida.
-     */
-    protected function nombreResponsable(string $nombre): string
-    {
-        return trim($nombre);
     }
 
     public function update(Request $request, $id)

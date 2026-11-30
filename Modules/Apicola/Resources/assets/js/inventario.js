@@ -45,7 +45,7 @@
 
         filtered.forEach(item => {
             const tr = document.createElement('tr');
-            const isStockBajo = parseInt(item.cantidad) <= parseInt(item.stock_minimo);
+            const isStockBajo = parseFloat(item.cantidad) <= parseFloat(item.stock_minimo);
             const isInactive = (item.estado === 'Inactivo');
 
             if (isStockBajo) {
@@ -76,11 +76,11 @@
                     ${item.bodega}
                 </td>` : ''}
                 <td>
-                    <strong style="color: #0f172a; font-weight: 800;">${item.cantidad}</strong> 
+                    <strong style="color: #0f172a; font-weight: 800;">${fmtCant(item.cantidad)}</strong> 
                     <span style="color: #64748b; font-size: 0.82rem;">${unidad}</span>
                 </td>
                 <td style="color: #475569; font-weight: 500;">
-                    ${item.stock_minimo}
+                    ${fmtCant(item.stock_minimo)}
                 </td>
                 <td>
                     ${estadoBadge}
@@ -108,7 +108,7 @@
         const total = inventarioData.length;
         const bodegasDistintas = new Set(inventarioData.map(i => (i.bodega || '').toLowerCase()).filter(Boolean));
         const activos = inventarioData.filter(i => i.estado !== 'Inactivo').length;
-        const alertaStock = inventarioData.filter(i => parseInt(i.cantidad) <= parseInt(i.stock_minimo)).length;
+        const alertaStock = inventarioData.filter(i => parseFloat(i.cantidad) <= parseFloat(i.stock_minimo)).length;
 
         document.getElementById('cardTotalElementos').textContent = total;
         const cardBodegas = document.getElementById('cardBodegas');
@@ -117,6 +117,53 @@
         if (cardActivos) cardActivos.textContent = activos;
         document.getElementById('cardAlertaStock').textContent = alertaStock;
     }
+
+    // ==================== UNIDADES Y CANTIDADES ====================
+    const UNIDADES_DECIMALES = ['kg', 'g', 'litro', 'ml'];
+
+    function unidadAdmiteDecimales(unidad) {
+        return UNIDADES_DECIMALES.includes(String(unidad || '').toLowerCase());
+    }
+
+    // 2 -> "2", 1.5 -> "1,5", 0.25 -> "0,25"
+    function fmtCant(valor) {
+        const n = parseFloat(valor);
+        if (isNaN(n)) return '0';
+        return n.toLocaleString('es-CO', { maximumFractionDigits: 3 });
+    }
+    window.fmtCant = fmtCant;
+
+    // Ajusta el formulario de agregar: si el elemento ya existe usa su unidad; si es nuevo deja elegirla
+    function actualizarCamposCantidad() {
+        const selElemento = document.getElementById('selectElemento');
+        const selUnidad = document.getElementById('selectUnidadMedida');
+        const nota = document.getElementById('notaUnidadMedida');
+        const inputCant = document.getElementById('inputCantidadInicial');
+        const inputMin = document.getElementById('inputStockMinimo');
+        const etiqueta = document.getElementById('lblUnidadCantidad');
+        if (!selElemento || !selUnidad) return;
+
+        const nombre = (selElemento.value || '').trim().toLowerCase();
+        const existente = nombre && nombre !== '__nuevo__'
+            ? (window.InventarioConfig?.elementos || []).find(e => String(e.nombre || '').trim().toLowerCase() === nombre)
+            : null;
+
+        if (existente) {
+            selUnidad.value = existente.unidad_medida || 'unidad';
+            selUnidad.disabled = true;
+            if (nota) nota.textContent = 'Este elemento ya está en el inventario y se mide en ' + selUnidad.value + '.';
+        } else {
+            selUnidad.disabled = false;
+            if (nota) nota.textContent = 'Con kg, g, litro o ml puedes gastar una parte (por ejemplo 0,5 kg de azúcar).';
+        }
+
+        const decimales = unidadAdmiteDecimales(selUnidad.value);
+        if (inputCant) { inputCant.step = decimales ? 'any' : '1'; inputCant.min = decimales ? '0.001' : '1'; }
+        if (inputMin) inputMin.step = decimales ? 'any' : '1';
+        if (etiqueta) etiqueta.textContent = '(en ' + selUnidad.value + ')';
+    }
+    window.actualizarCamposCantidad = actualizarCamposCantidad;
+    window.unidadAdmiteDecimales = unidadAdmiteDecimales;
 
     // ==================== VALIDACIONES SIN NÚMEROS ====================
     function validarTextoSinNumerosInventario(input, errorSpanId, customMsg) {
@@ -160,6 +207,7 @@
         }
         document.getElementById('inputCantidadInicial').value = 1;
         document.getElementById('inputStockMinimo').value = 5;
+        actualizarCamposCantidad();
         document.getElementById('modalAgregarBackdrop').classList.add('is-open');
     }
 
@@ -182,6 +230,9 @@
 
         // El selector de elementos solo muestra los que corresponden al tipo elegido
         poblarElementosPorTipo(tipo);
+        const selUnidad = document.getElementById('selectUnidadMedida');
+        if (selUnidad && !selUnidad.disabled) selUnidad.value = (tipo === 'Insumo') ? 'kg' : 'unidad';
+        actualizarCamposCantidad();
     }
 
     function poblarElementosPorTipo(tipo) {
@@ -206,6 +257,7 @@
             seccion.style.display = 'none';
             inputNombreNuevo.required = false;
         }
+        actualizarCamposCantidad();
     }
 
     function toggleRegistrarNuevaBodega(val) {
@@ -233,7 +285,7 @@
         const elementoSelect = document.getElementById('selectElemento').value;
         const isNuevo = (elementoSelect === '__nuevo__');
         const nombreNuevo = document.getElementById('inputNombreNuevo').value.trim();
-        const unidadMedida = isNuevo ? document.getElementById('selectUnidadMedida').value : 'unidad';
+        const unidadMedida = document.getElementById('selectUnidadMedida').value;
         
         // Bodega seleccionada o nueva
         const bodegaSelect = document.getElementById('selectBodega').value;
@@ -269,13 +321,13 @@
         }
 
         const bodega = isNuevaBodega ? nombreNuevaBodega : bodegaSelect;
-        const cantidadInicial = parseInt(document.getElementById('inputCantidadInicial').value) || 0;
-        if (cantidadInicial < 1) {
-            alert('La cantidad inicial debe ser mínimo 1.');
+        const cantidadInicial = parseFloat(document.getElementById('inputCantidadInicial').value) || 0;
+        if (cantidadInicial <= 0) {
+            alert('La cantidad inicial debe ser mayor a 0.');
             document.getElementById('inputCantidadInicial').focus();
             return;
         }
-        const stockMinimo = parseInt(document.getElementById('inputStockMinimo').value) || 0;
+        const stockMinimo = parseFloat(document.getElementById('inputStockMinimo').value) || 0;
 
         const payload = {
             tipo: tipo,
@@ -386,6 +438,7 @@
 
         document.getElementById('editSelectUnidadMedida').value = item.unidad_medida || 'unidad';
         document.getElementById('editCantidad').value = item.cantidad || 0;
+        document.getElementById('editCantidad').step = unidadAdmiteDecimales(item.unidad_medida) ? 'any' : '1';
         document.getElementById('editStockMinimo').value = item.stock_minimo || 5;
         document.getElementById('editSelectEstado').value = item.estado || 'Activo';
 
@@ -465,8 +518,8 @@
 
         const bodega = isNuevaBodega ? nombreNuevaBodega : selectBodega;
         const unidadMedida = document.getElementById('editSelectUnidadMedida').value;
-        const cantidad = parseInt(document.getElementById('editCantidad').value) || 0;
-        const stockMinimo = parseInt(document.getElementById('editStockMinimo').value) || 0;
+        const cantidad = parseFloat(document.getElementById('editCantidad').value) || 0;
+        const stockMinimo = parseFloat(document.getElementById('editStockMinimo').value) || 0;
         const estado = document.getElementById('editSelectEstado').value;
 
         // Si el elemento pasa de Activo a Inactivo hay que indicar el motivo
@@ -547,7 +600,8 @@
         document.getElementById('movItemNombre').textContent = item.nombre;
         document.getElementById('movItemCodigo').textContent = item.codigo;
         document.getElementById('movItemBodega').textContent = item.bodega;
-        document.getElementById('movItemDisponible').textContent = `${item.cantidad} ${item.unidad_medida || 'unidad'}`;
+        document.getElementById('movItemDisponible').textContent = `${fmtCant(item.cantidad)} ${item.unidad_medida || 'unidad'}`;
+        document.getElementById('movCantidad').step = unidadAdmiteDecimales(item.unidad_medida) ? 'any' : '1';
         document.getElementById('movFecha').value = new Date().toISOString().split('T')[0];
         setTipoMovimiento('Entrada');
 
@@ -572,10 +626,9 @@
         const id = document.getElementById('movItemId').value;
         const payload = {
             tipo: document.getElementById('movTipo').value,
-            cantidad: parseInt(document.getElementById('movCantidad').value) || 1,
+            cantidad: parseFloat(document.getElementById('movCantidad').value) || 1,
             fecha: document.getElementById('movFecha').value,
             motivo: document.getElementById('movMotivo').value.trim(),
-            responsable: document.getElementById('movResponsable').value.trim(),
         };
 
         const btnSubmit = document.getElementById('btnSubmitMovimiento');
@@ -627,9 +680,9 @@
         document.getElementById('histNombre').textContent = item.nombre;
         document.getElementById('histCodigo').textContent = item.codigo;
         document.getElementById('histBodega').textContent = item.bodega;
-        document.getElementById('histDisponible').textContent = `${item.cantidad} ${item.unidad_medida || 'unidad'}`;
+        document.getElementById('histDisponible').textContent = `${fmtCant(item.cantidad)} ${item.unidad_medida || 'unidad'}`;
 
-        const isStockBajo = parseInt(item.cantidad) <= parseInt(item.stock_minimo);
+        const isStockBajo = parseFloat(item.cantidad) <= parseFloat(item.stock_minimo);
         const badge = document.getElementById('histEstadoBadge');
         if (isStockBajo) {
             badge.className = 'inv-badge-bajo';
@@ -668,8 +721,8 @@
                                 ${sign} ${m.tipo}
                             </strong>
                         </td>
-                        <td style="font-weight: 800; color: #0f172a;">${m.cantidad}</td>
-                        <td style="font-weight: 600; color: #64748b;">${m.stock_nuevo}</td>
+                        <td style="font-weight: 800; color: #0f172a;">${fmtCant(m.cantidad)}</td>
+                        <td style="font-weight: 600; color: #64748b;">${fmtCant(m.stock_nuevo)}</td>
                         <td>${m.motivo || '-'}</td>
                         <td style="color: #64748b;">${m.responsable || '-'}</td>
                     `;

@@ -21,7 +21,7 @@
                 <img src="{{ asset('modules/apicola/img/bee_mascot.jpg') }}?v={{ time() }}" alt="Mascota Apícola">
             </div>
             <div class="ap-hero-texts">
-                <h1>¡Hola, {{ Auth::user()?->person?->first_name ?? (Auth::user()?->name ?? 'Karen Michelle') }}!</h1>
+                <h1>¡Hola, {{ Auth::user()?->person?->first_name ?? (Auth::user()?->name ?? 'Apicultor') }}!</h1>
                 <h2>Bienvenida al sistema de gestión apícola.</h2>
                 <p>Aquí puedes consultar y administrar la información de los apiarios, colmenas, producción e inventario.</p>
             </div>

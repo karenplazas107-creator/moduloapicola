@@ -33,22 +33,15 @@
         const enlace = `<a href="${url}" style="font-size:0.82rem; font-weight:700; color:#047857; text-decoration:none;">Ver producción <i class="fas fa-arrow-right"></i></a>`;
 
         if (!resumen || !resumen.registros) {
-            const kgSoloInsp = inspeccionesList
-                .filter(v => v.colmena === activeColmena && v.estado !== 'Inactiva')
-                .reduce((t, v) => t + (parseFloat(v.mielKg) || 0), 0);
             box.innerHTML = titulo(`Producción de la colmena ${esc(activeColmena)} (0)`, enlace)
-                + '<p style="font-size:0.85rem; color:#64748b; font-style:italic; margin:4px 0;">Esta colmena todavía no tiene producción registrada.</p>'
-                + `<div style="display:flex; justify-content:space-between; gap:10px; padding:9px 0 0; border-top:1px solid #e2e8f0; font-size:0.85rem; font-weight:800; color:#0f172a;"><span>Miel total de la colmena (producción + inspecciones)</span><span>${kgSoloInsp.toFixed(1).replace('.', ',')} kg</span></div>`;
+                + '<p style="font-size:0.85rem; color:#64748b; font-style:italic; margin:4px 0;">Esta colmena todavía no tiene producción registrada.</p>';
             return;
         }
 
         const kgProd = parseFloat(resumen.kg) || 0;
-        const kgInsp = inspeccionesList
-            .filter(v => v.colmena === activeColmena && v.estado !== 'Inactiva')
-            .reduce((t, v) => t + (parseFloat(v.mielKg) || 0), 0);
         const totalMiel = `<div style="display:flex; justify-content:space-between; gap:10px; padding:9px 0 0; border-top:1px solid #e2e8f0; font-size:0.85rem; font-weight:800; color:#0f172a;">
-            <span>Miel total de la colmena (producción + inspecciones)</span>
-            <span>${(kgProd + kgInsp).toFixed(1).replace('.', ',')} kg</span></div>`;
+            <span>Miel total de la colmena</span>
+            <span>${kgProd.toFixed(1).replace('.', ',')} kg</span></div>`;
 
         const filas = (resumen.lista || []).map(p => `
             <div style="display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid #f1f5f9; font-size:0.85rem; color:#334155;">
@@ -84,11 +77,15 @@
         const filtered = getFilteredVisitas();
         const activeVisitas = filtered.filter(v => v.estado !== 'Inactiva');
         const totalVisitas = filtered.length;
-        const mielAcumulada = activeVisitas.reduce((sum, v) => sum + (parseFloat(v.mielKg) || 0), 0);
         const alertasSanitarias = activeVisitas.filter(v => v.enfermedades && v.enfermedades.length > 0).length;
 
         document.getElementById('metricTotalVisitas').textContent = totalVisitas;
-        document.getElementById('metricMielTotal').textContent = mielAcumulada.toFixed(1).replace('.', ',');
+        const fechasVisitas = activeVisitas.map(v => parseDateDMY(v.fecha)).filter(Boolean);
+        const ultima = fechasVisitas.length ? new Date(Math.max(...fechasVisitas)) : null;
+        const elUltima = document.getElementById('metricUltimaVisita');
+        if (elUltima) elUltima.textContent = ultima
+            ? `${String(ultima.getDate()).padStart(2, '0')}/${String(ultima.getMonth() + 1).padStart(2, '0')}/${ultima.getFullYear()}`
+            : '—';
         document.getElementById('metricAlertasTotal').textContent = alertasSanitarias;
 
         const fIni = document.getElementById('filterFechaInicio')?.value;
@@ -98,7 +95,6 @@
         } else {
             document.getElementById('visitasSummaryText').textContent = `${totalVisitas} visitas registradas`;
         }
-        document.getElementById('mielHarvestSummaryText').textContent = `Total cosechado: ${mielAcumulada.toFixed(1).replace('.', ',')} kg`;
     }
 
     function parseDateDMY(dmyStr) {
@@ -166,7 +162,7 @@
         if (items.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="8" style="text-align:center; padding: 2.5rem 1rem; color: #94a3b8;">
+                    <td colspan="7" style="text-align:center; padding: 2.5rem 1rem; color: #94a3b8;">
                         <i class="fas fa-search" style="font-size: 1.5rem; margin-bottom: 0.5rem; display:block;"></i>
                         No se encontraron visitas registradas.
                     </td>
@@ -197,7 +193,6 @@
                 </td>
                 <td style="color: #334155;">${v.estadoGeneral}</td>
                 <td style="color: #334155;">${v.presenciaMiel}</td>
-                <td style="color: #0f172a; font-weight: 700;">${parseFloat(v.mielKg).toFixed(1)}</td>
                 <td>${enfermedadesHtml}</td>
                 <td style="color: #334155;">${v.responsable}</td>
                 <td style="text-align: center;">
@@ -216,19 +211,73 @@
     }
 
     // ==================== MODAL DE NUEVA / EDITAR VISITA ====================
+    function pintarSelectEstado(sel) {
+        if (!sel) return;
+        const colores = { Bueno: '#047857', Regular: '#b45309', Malo: '#b91c1c' };
+        sel.style.color = colores[sel.value] || '#0f172a';
+    }
+
     function setEstadoGeneral(val) {
-        document.getElementById('modalVisitaEstadoGeneral').value = val;
-        document.getElementById('btnEstGenBueno').className = 'ap-status-pill-btn' + (val === 'Bueno' ? ' selected-bueno' : '');
-        document.getElementById('btnEstGenRegular').className = 'ap-status-pill-btn' + (val === 'Regular' ? ' selected-regular' : '');
-        document.getElementById('btnEstGenMalo').className = 'ap-status-pill-btn' + (val === 'Malo' ? ' selected-malo' : '');
+        const sel = document.getElementById('modalVisitaEstadoGeneral');
+        if (sel) { sel.value = val || 'Bueno'; pintarSelectEstado(sel); }
     }
 
     function setPresenciaMiel(val) {
-        document.getElementById('modalVisitaPresenciaMiel').value = val;
-        document.getElementById('btnPresMielBueno').className = 'ap-status-pill-btn' + (val === 'Bueno' ? ' selected-bueno' : '');
-        document.getElementById('btnPresMielRegular').className = 'ap-status-pill-btn' + (val === 'Regular' ? ' selected-regular' : '');
-        document.getElementById('btnPresMielMalo').className = 'ap-status-pill-btn' + (val === 'Malo' ? ' selected-malo' : '');
+        const sel = document.getElementById('modalVisitaPresenciaMiel');
+        if (sel) { sel.value = val || 'Bueno'; pintarSelectEstado(sel); }
     }
+
+    // ==================== PANELES: REINA / ENFERMEDADES / LABORES ====================
+    function abrirPanelInspeccion(id) {
+        document.getElementById(id)?.classList.add('is-open');
+    }
+
+    function cerrarPanelInspeccion(id) {
+        document.getElementById(id)?.classList.remove('is-open');
+        actualizarResumenesInspeccion();
+    }
+
+    // Resume en cada tarjeta lo que se registró en su ventana (reina, enfermedades, labores)
+    function actualizarResumenesInspeccion() {
+        const poner = (idTexto, texto, lleno) => {
+            const el = document.getElementById(idTexto);
+            if (el) { el.textContent = texto; el.title = texto; }
+            const card = document.getElementById(idTexto.replace('resumen', 'cardResumen'));
+            if (!card) return;
+            card.classList.toggle('is-filled', !!lleno);
+            const btn = card.querySelector('.insp-resumen-btn');
+            if (btn) btn.innerHTML = lleno ? '<i class="fas fa-pen"></i> Editar' : '<i class="fas fa-plus"></i> Registrar';
+        };
+        const marcados = (sel) => Array.from(document.querySelectorAll(sel)).map(cb => cb.value);
+
+        // Reina
+        const vista = !!document.getElementById('chkSeVioReina')?.checked;
+        const marcada = !!document.getElementById('chkEstaMarcada')?.checked;
+        const color = document.getElementById('modalVisitaColorMarca')?.value || 'Sin marcar';
+        const hayColor = color && color !== 'Sin marcar' && color !== 'Otro';
+        const reina = [];
+        if (vista) reina.push('Vista');
+        if (marcada) reina.push(hayColor ? `marcada (${color})` : 'marcada');
+        else if (hayColor) reina.push(`color ${color}`);
+        poner('resumenReina', reina.length ? reina.join(' · ') : 'Sin registrar', reina.length > 0);
+
+        // Enfermedades
+        const enf = marcados('input[name="enfermedades"]:checked');
+        poner('resumenEnfermedades', enf.length ? `${enf.length}: ${enf.join(', ')}` : 'Ninguna detectada', enf.length > 0);
+
+        // Labores
+        const lab = marcados('input[name="labores"]:checked');
+        poner('resumenLabores', lab.length ? `${lab.length}: ${lab.join(', ')}` : 'Ninguna registrada', lab.length > 0);
+    }
+
+    document.addEventListener('change', (e) => {
+        if (e.target && e.target.closest && e.target.closest('.insp-panel')) actualizarResumenesInspeccion();
+    });
+
+    window.pintarSelectEstado = pintarSelectEstado;
+    window.abrirPanelInspeccion = abrirPanelInspeccion;
+    window.cerrarPanelInspeccion = cerrarPanelInspeccion;
+    window.actualizarResumenesInspeccion = actualizarResumenesInspeccion;
 
     function toggleCheckboxCard(checkbox, labelId) {
         const lbl = document.getElementById(labelId);
@@ -816,137 +865,6 @@
         }
     }
 
-    function handleVisitaRespSelect(val) {
-        const container = document.getElementById('containerOtroRespVisita');
-        const inputOtro = document.getElementById('modalVisitaOtroRespInput');
-        const hidden = document.getElementById('modalVisitaResponsable');
-        const errorSpan = document.getElementById('errorNumeroRespVisita');
-
-        if (errorSpan) errorSpan.style.display = 'none';
-        if (inputOtro) inputOtro.style.borderColor = '#cbd5e1';
-
-        if (val === '__otro__') {
-            if (container) container.style.display = 'block';
-            if (inputOtro) {
-                inputOtro.value = '';
-                inputOtro.focus();
-            }
-            if (hidden) hidden.value = '';
-        } else {
-            if (container) container.style.display = 'none';
-            if (hidden) hidden.value = val;
-        }
-    }
-
-    // ==================== RESPONSABLES COMPARTIDOS ====================
-    // La lista viene del servidor (tabla apicola_responsables + responsables ya usados) y es la misma
-    // en apiarios, colmenas e inspecciones.
-    function buildResponsablesOptions(placeholder, selectedVal) {
-        const cfg = window.InspeccionConfig || {};
-        const lista = Array.isArray(cfg.responsables) ? cfg.responsables.slice() : [];
-        if (!lista.some(n => String(n).toLowerCase() === 'sergio barrera')) lista.unshift('SERGIO BARRERA');
-        if (selectedVal && !lista.some(n => String(n).toLowerCase() === String(selectedVal).toLowerCase())) lista.push(selectedVal);
-        const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-        const sel = selectedVal ? String(selectedVal).toLowerCase() : '';
-        return `<option value="" disabled ${sel ? '' : 'selected'}>${placeholder}</option>`
-            + lista.map(n => `<option value="${esc(n)}" ${String(n).toLowerCase() === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')
-            + `<option value="__otro__" style="color: #047857; font-weight: 700;">➕ Añadir a otro...</option>`;
-    }
-
-    function guardarResponsableServidor(nombre) {
-        const cfg = window.InspeccionConfig || {};
-        if (!Array.isArray(cfg.responsables)) cfg.responsables = [];
-        if (!cfg.responsables.some(n => String(n).toLowerCase() === nombre.toLowerCase())) cfg.responsables.push(nombre);
-        if (!cfg.responsablesUrl) return;
-        fetch(cfg.responsablesUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': cfg.csrfToken || (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '')
-            },
-            body: JSON.stringify({ nombre })
-        }).catch(() => {});
-    }
-
-    function confirmarOtroResponsableVisita() {
-        const inputOtro = document.getElementById('modalVisitaOtroRespInput');
-        const select = document.getElementById('modalVisitaRespSelect');
-        const hidden = document.getElementById('modalVisitaResponsable');
-        const container = document.getElementById('containerOtroRespVisita');
-        const errorSpan = document.getElementById('errorNumeroRespVisita');
-
-        const nuevo = (inputOtro?.value || '').trim();
-        if (!nuevo) {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Nombre requerido',
-                    text: 'Por favor escribe el nombre del responsable para poder guardarlo.',
-                    confirmButtonColor: '#286043'
-                });
-            } else {
-                alert('Por favor escribe el nombre del responsable para poder guardarlo.');
-            }
-            inputOtro?.focus();
-            return false;
-        }
-
-        // Validación estricta: NO NÚMEROS EN RESPONSABLE
-        if (/\d/.test(nuevo)) {
-            if (errorSpan) errorSpan.style.display = 'block';
-            inputOtro.style.borderColor = '#dc2626';
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Nombre inválido',
-                    text: 'No se permiten números en el responsable. Solo se aceptan datos reales de personas.',
-                    confirmButtonColor: '#286043'
-                });
-            } else {
-                alert('No se permiten números en el responsable. Solo se aceptan datos reales de personas.');
-            }
-            inputOtro.focus();
-            return false;
-        }
-
-        const regexSoloLetras = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/;
-        if (!regexSoloLetras.test(nuevo) || nuevo.length < 3) {
-            if (errorSpan) errorSpan.style.display = 'block';
-            inputOtro.style.borderColor = '#dc2626';
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Nombre inválido',
-                    text: 'Por favor ingresa un nombre real de persona válido (solo letras, mínimo 3 caracteres).',
-                    confirmButtonColor: '#286043'
-                });
-            } else {
-                alert('Por favor ingresa un nombre real de persona válido (solo letras, mínimo 3 caracteres).');
-            }
-            inputOtro.focus();
-            return false;
-        }
-
-        if (errorSpan) errorSpan.style.display = 'none';
-        inputOtro.style.borderColor = '#10b981';
-
-        let existingOpt = Array.from(select.options).find(o => o.value.toLowerCase() === nuevo.toLowerCase());
-        if (!existingOpt) {
-            const opt = new Option(nuevo, nuevo, true, true);
-            const otroOpt = Array.from(select.options).find(o => o.value === '__otro__');
-            if (otroOpt) select.insertBefore(opt, otroOpt);
-            else select.appendChild(opt);
-        }
-
-        guardarResponsableServidor(nuevo);
-        const valorFinal = existingOpt ? existingOpt.value : nuevo;
-        select.value = valorFinal;
-        if (hidden) hidden.value = valorFinal;
-        if (container) container.style.display = 'none';
-        return true;
-    }
-
     function openNewVisitaModal() {
         document.getElementById('modalVisitaTitle').textContent = 'Registrar inspección';
         document.getElementById('modalVisitaId').value = '';
@@ -956,28 +874,6 @@
         document.getElementById('modalVisitaFecha').value = todayIso;
         document.getElementById('modalVisitaColmena').value = activeColmena || '';
         
-        // Reset responsable
-        const selectResp = document.getElementById('modalVisitaRespSelect');
-        const hiddenResp = document.getElementById('modalVisitaResponsable');
-        const containerOtro = document.getElementById('containerOtroRespVisita');
-        const inputOtro = document.getElementById('modalVisitaOtroRespInput');
-        const errorResp = document.getElementById('errorNumeroRespVisita');
-
-        if (containerOtro) containerOtro.style.display = 'none';
-        if (inputOtro) {
-            inputOtro.value = '';
-            inputOtro.style.borderColor = '#cbd5e1';
-        }
-        if (errorResp) errorResp.style.display = 'none';
-
-        if (selectResp) {
-            selectResp.innerHTML = buildResponsablesOptions('Selecciona responsable...', '');
-            selectResp.value = '';
-        }
-        if (hiddenResp) hiddenResp.value = '';
-
-        document.getElementById('modalVisitaMielKg').value = '';
-        document.getElementById('modalVisitaAlimentacion').value = '';
         document.getElementById('modalVisitaObservaciones').value = '';
 
         setEstadoGeneral('Bueno');
@@ -1038,6 +934,7 @@
         const errNewLab = document.getElementById('errorNuevaLabor') || document.getElementById('errorNuevaLaborAprendiz');
         if (errNewLab) errNewLab.style.display = 'none';
 
+        actualizarResumenesInspeccion();
         document.getElementById('modalVisitaBackdrop').classList.add('is-open');
     }
 
@@ -1050,29 +947,6 @@
         document.getElementById('modalVisitaFecha').value = toIsoDate(item.fecha);
         document.getElementById('modalVisitaColmena').value = item.colmena;
 
-        // Asignar responsable
-        const respVal = item.responsable || '';
-        const selectResp = document.getElementById('modalVisitaRespSelect');
-        const hiddenResp = document.getElementById('modalVisitaResponsable');
-        const containerOtro = document.getElementById('containerOtroRespVisita');
-        const inputOtro = document.getElementById('modalVisitaOtroRespInput');
-        const errorResp = document.getElementById('errorNumeroRespVisita');
-
-        if (containerOtro) containerOtro.style.display = 'none';
-        if (inputOtro) {
-            inputOtro.value = '';
-            inputOtro.style.borderColor = '#cbd5e1';
-        }
-        if (errorResp) errorResp.style.display = 'none';
-
-        if (hiddenResp) hiddenResp.value = respVal;
-
-        if (selectResp) {
-            selectResp.innerHTML = buildResponsablesOptions('Selecciona responsable...', respVal);
-        }
-
-        document.getElementById('modalVisitaMielKg').value = item.mielKg;
-        document.getElementById('modalVisitaAlimentacion').value = item.alimenSuministrada || '';
         document.getElementById('modalVisitaObservaciones').value = item.notas || '';
 
         setEstadoGeneral(item.estadoGeneral);
@@ -1179,6 +1053,7 @@
         });
         if (chkLabOtra) toggleLaborOtra(chkLabOtra);
 
+        actualizarResumenesInspeccion();
         document.getElementById('modalVisitaBackdrop').classList.add('is-open');
     }
 
@@ -1194,88 +1069,11 @@
         const fecha = toDmyDate(rawFecha) || rawFecha;
         const colmena = document.getElementById('modalVisitaColmena').value.trim();
 
-        const selectResp = document.getElementById('modalVisitaRespSelect');
-        const inputOtroResp = document.getElementById('modalVisitaOtroRespInput');
-        const hiddenResp = document.getElementById('modalVisitaResponsable');
-        const errorResp = document.getElementById('errorNumeroRespVisita');
-
-        if (!selectResp || !selectResp.value) {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Responsable requerido',
-                    text: 'Debes seleccionar a SERGIO BARRERA o añadir a otro responsable para poder guardar la visita.',
-                    confirmButtonColor: '#286043'
-                });
-            } else {
-                alert('Debes seleccionar a SERGIO BARRERA o añadir a otro responsable para poder guardar la visita.');
-            }
-            if (selectResp) selectResp.focus();
-            return;
-        }
-
-        if (selectResp.value === '__otro__') {
-            const nuevo = (inputOtroResp?.value || '').trim();
-            if (!nuevo) {
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Nombre requerido',
-                        text: 'Debes escribir el nombre del nuevo responsable para poder guardar la visita.',
-                        confirmButtonColor: '#286043'
-                    });
-                } else {
-                    alert('Debes escribir el nombre del nuevo responsable para poder guardar la visita.');
-                }
-                if (inputOtroResp) inputOtroResp.focus();
-                return;
-            }
-            const confirmOk = confirmarOtroResponsableVisita();
-            if (!confirmOk) {
-                return;
-            }
-        }
-
-        let responsable = (hiddenResp && hiddenResp.value ? hiddenResp.value : (selectResp && selectResp.value !== '__otro__' ? selectResp.value : '')).trim();
-
-        if (!responsable || responsable === '__otro__') {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Responsable requerido',
-                    text: 'Debes seleccionar a SERGIO BARRERA o añadir a otro responsable para poder guardar la visita.',
-                    confirmButtonColor: '#286043'
-                });
-            } else {
-                alert('Debes seleccionar a SERGIO BARRERA o añadir a otro responsable para poder guardar la visita.');
-            }
-            if (selectResp) selectResp.focus();
-            return;
-        }
-
-        // Validación estricta: NO NÚMEROS EN RESPONSABLE
-        if (/\d/.test(responsable)) {
-            if (errorResp) errorResp.style.display = 'block';
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Responsable inválido',
-                    text: 'No se permiten números en el responsable. Solo se aceptan datos reales de personas.',
-                    confirmButtonColor: '#286043'
-                });
-            } else {
-                alert('No se permiten números en el responsable. Solo se aceptan datos reales de personas.');
-            }
-            if (inputOtroResp) {
-                inputOtroResp.style.borderColor = '#dc2626';
-                inputOtroResp.focus();
-            }
-            return;
-        }
+        // Nombre de la cuenta, para mostrar la fila nueva (el servidor lo guarda por su cuenta)
+        const responsable = String(window.InspeccionConfig?.usuario || '').trim();
 
         const estadoGeneral = document.getElementById('modalVisitaEstadoGeneral').value;
         const presenciaMiel = document.getElementById('modalVisitaPresenciaMiel').value;
-        const mielKg = parseFloat(document.getElementById('modalVisitaMielKg').value) || 0;
         
         const reinaVista = document.getElementById('chkSeVioReina').checked;
         const reinaMarcada = document.getElementById('chkEstaMarcada').checked;
@@ -1409,10 +1207,8 @@
             registration_number: regNumber,
             colmena_code: colmena,
             date: formattedIso,
-            responsable: responsable,
             general_state: estadoGeneral,
             honey_presence: presenciaMiel,
-            harvested_honey_kg: mielKg,
             queen_seen: reinaVista,
             queen_marked: reinaMarcada,
             queen_color: colorMarca,
@@ -1458,10 +1254,8 @@
         if (itemExistente) {
             itemExistente.fecha = fecha;
             itemExistente.colmena = colmena;
-            itemExistente.responsable = responsable;
             itemExistente.estadoGeneral = estadoGeneral;
             itemExistente.presenciaMiel = presenciaMiel;
-            itemExistente.mielKg = mielKg;
             itemExistente.reinaVista = reinaVista;
             itemExistente.reinaMarcada = reinaMarcada;
             itemExistente.colorMarca = colorMarca;
@@ -1478,7 +1272,6 @@
                 fecha: fecha,
                 estadoGeneral: estadoGeneral,
                 presenciaMiel: presenciaMiel,
-                mielKg: mielKg,
                 enfermedades: enfermedades,
                 responsable: responsable,
                 reinaVista: reinaVista,
@@ -1613,7 +1406,6 @@
         document.getElementById('detailVisitaColmena').textContent = `Inspección Colmena ${item.colmena}`;
         document.getElementById('detailVisitaFecha').textContent = item.fecha;
         document.getElementById('detailVisitaResp').textContent = item.responsable;
-        document.getElementById('detailVisitaMielKg').textContent = `${parseFloat(item.mielKg).toFixed(1)} kg`;
 
         const badgeEstGen = document.getElementById('detailVisitaEstadoGen');
         badgeEstGen.textContent = item.estadoGeneral;
@@ -1678,8 +1470,6 @@
     window.toggleSeccionNuevaEnfermedad = toggleSeccionNuevaEnfermedad;
     window.confirmarNuevaEnfermedad = confirmarNuevaEnfermedad;
     window.agregarNuevaEnfermedad = agregarNuevaEnfermedad;
-    window.handleVisitaRespSelect = handleVisitaRespSelect;
-    window.confirmarOtroResponsableVisita = confirmarOtroResponsableVisita;
     window.validarTextoSinNumerosVisita = validarTextoSinNumerosVisita;
     window.openVisitaDetailModal = openVisitaDetailModal;
     window.closeVisitaDetailModal = closeVisitaDetailModal;

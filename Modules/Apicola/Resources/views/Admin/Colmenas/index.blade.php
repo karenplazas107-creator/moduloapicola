@@ -9,7 +9,7 @@
 @endsection
 
 @section('content')
-    <!-- Encabezado de la vista con perfil apicultor -->
+    <!-- Encabezado de la vista -->
     <div class="ap-view-header-row">
         <div>
             <span class="ap-view-subtitle-tag">COLMENAS</span>
@@ -22,7 +22,7 @@
         <div class="ap-metric-card border-green">
             <div class="ap-metric-card-title">COLMENAS REGISTRADAS</div>
             <div class="ap-metric-card-num" id="colmenaMetricTotal">{{ $metrics['total'] ?? 0 }}</div>
-            <div class="ap-metric-card-sub">Apiario SENA La Angostura</div>
+            <div class="ap-metric-card-sub">En todos los apiarios</div>
         </div>
 
         <div class="ap-metric-card border-green">
@@ -48,7 +48,7 @@
     <div class="ap-list-section">
         <div class="ap-list-top-bar">
             <h2 class="ap-list-title">Listado de colmenas</h2>
-            <p class="ap-list-desc">Colmenas del Apiario SENA La Angostura.</p>
+            <p class="ap-list-desc">Toda colmena pertenece a un apiario. Solo se registran visitas a colmenas activas o en revisión.</p>
         </div>
 
         <!-- Fila de Controles: Búsqueda, Filtros y Botón Nuevo -->
@@ -72,7 +72,10 @@
                 </select>
             </div>
 
-            <div class="ap-controls-right">
+            <div class="ap-controls-right" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="ap-btn-outline-green" onclick="abrirModalTraslados()" title="Pasar colmenas de un apiario a otro y ver el historial">
+                    <i class="fas fa-right-left"></i> Traslados
+                </button>
                 <button type="button" class="ap-btn-solid-green" onclick="openNewColmenaModal()">
                     <i class="fas fa-plus"></i> Nueva colmena
                 </button>
@@ -195,36 +198,6 @@
                         </div>
                     </div>
 
-                    <!-- Fila 4: RESPONSABLE -->
-                    <div class="ap-form-field" style="margin-bottom: 1.5rem;">
-                        <label class="ap-field-label" for="modalColmenaRespSelect" style="color: #64748b; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; display: block;">RESPONSABLE</label>
-                        <select id="modalColmenaRespSelect" class="ap-field-input" onchange="handleColmenaRespSelect(this.value)" required style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; color: #0f172a; background: #ffffff;">
-                            <option value="" disabled selected>Selecciona un responsable...</option>
-                            @foreach(($responsablesSugeridos ?? ['SERGIO BARRERA']) as $resp)
-                            <option value="{{ $resp }}">{{ $resp }}</option>
-                            @endforeach
-                            <option value="__otro__" style="color: #047857; font-weight: 700;">➕ Añadir a otro...</option>
-                        </select>
-
-                        <!-- Contenedor para añadir a otro responsable -->
-                        <div id="containerOtroRespColmena" style="display: none; margin-top: 8px; background: #f0fdf4; padding: 10px; border-radius: 10px; border: 1px solid #bbf7d0;">
-                            <label style="display: block; font-size: 0.72rem; font-weight: 700; color: #166534; margin-bottom: 4px; text-transform: uppercase;">Nombre del nuevo responsable:</label>
-                            <div style="display: flex; gap: 6px;">
-                                <input type="text" id="modalColmenaOtroRespInput" class="ap-field-input" placeholder="Escribe el nombre del nuevo responsable..." style="flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.85rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosColmena(this, 'errorNumeroRespColmena')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarOtroResponsableColmena();}">
-                                <button type="button" onclick="confirmarOtroResponsableColmena()" style="background: #047857; color: #ffffff; border: none; padding: 7px 12px; border-radius: 8px; font-size: 0.80rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                                    <i class="fas fa-plus"></i> Usar este
-                                </button>
-                            </div>
-                            <span id="errorNumeroRespColmena" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;">
-                                <i class="fas fa-circle-exclamation"></i> Responsable inválido: no se permiten números, solo nombres reales de personas.
-                            </span>
-                            <span style="display: block; font-size: 0.70rem; color: #15803d; margin-top: 4px;">Debes ingresar solo nombres reales de personas (sin números).</span>
-                        </div>
-
-                        <!-- Input oculto para enviar al backend -->
-                        <input type="hidden" id="modalColmenaResponsable" value="" required>
-                    </div>
-
                     <!-- Botones footer (idénticos a la captura) -->
                     <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 1.75rem;">
                         <button type="button" class="ap-btn-modal-cancel" onclick="closeColmenaModal()" style="background: #ffffff; color: #475569; border: 1px solid #cbd5e1; padding: 10px 20px; border-radius: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer;">Cancelar</button>
@@ -299,6 +272,106 @@
             </div>
         </div>
     </div>
+    <!-- ==================== MODAL: TRASLADOS DE COLMENAS ENTRE APIARIOS ==================== -->
+    <style>
+        .tra-tabs { display: flex; gap: 6px; border-bottom: 2px solid #e2e8f0; margin-bottom: 1.1rem; }
+        .tra-tab { background: none; border: none; padding: 9px 16px; font-weight: 800; font-size: 0.9rem; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+        .tra-tab.is-active { color: #047857; border-bottom-color: #047857; }
+        .tra-colmenas-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 160px; overflow-y: auto; padding: 4px 2px; }
+        .tra-colmenas-box .ap-checkbox-card { padding: 8px 12px; font-size: 0.85rem; }
+        .tra-hint { font-size: 0.78rem; color: #64748b; margin: 5px 0 0; line-height: 1.4; }
+        .tra-flecha { color: #047857; font-weight: 800; padding: 0 4px; }
+        .tra-select { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; color: #0f172a; background: #ffffff; }
+    </style>
+    <div class="ap-modal-backdrop" id="modalTrasladosBackdrop">
+        <div class="ap-modal-window" style="max-width: 760px;">
+            <div class="ap-modal-body" style="padding: 1.8rem 2.2rem 1.5rem; max-height: 92vh; overflow-y: auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                    <h2 class="ap-modal-title" style="font-size: 1.65rem; font-weight: 900; color: #0f172a; margin-bottom: 0;">
+                        <i class="fas fa-right-left" style="color:#047857; font-size:1.3rem;"></i> Traslados de colmenas
+                    </h2>
+                    <button type="button" class="ap-modal-close-btn" onclick="cerrarModalTraslados()" title="Cerrar">&times;</button>
+                </div>
+
+                <div class="tra-tabs">
+                    <button type="button" class="tra-tab is-active" id="tabTraNuevo" onclick="mostrarTabTraslados('nuevo')">Nuevo traslado</button>
+                    <button type="button" class="tra-tab" id="tabTraHistorial" onclick="mostrarTabTraslados('historial')">Historial</button>
+                </div>
+
+                <!-- Pestaña: nuevo traslado -->
+                <div id="panelTraNuevo">
+                    <form id="formTraslado" onsubmit="guardarTraslado(event)">
+                        <div class="ap-form-field" style="margin-bottom: 0.9rem;">
+                            <label class="ap-field-label" for="traOrigen">APIARIO DE ORIGEN</label>
+                            <select id="traOrigen" class="tra-select" onchange="alCambiarOrigenTraslado()" required></select>
+                        </div>
+
+                        <div class="ap-form-field" style="margin-bottom: 0.9rem;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                                <label class="ap-field-label" style="margin-bottom:0;">COLMENAS QUE SE TRASLADAN</label>
+                                <button type="button" id="btnTraTodas" onclick="toggleTodasTraslado()" style="background:none; border:none; color:#047857; font-weight:700; font-size:0.78rem; cursor:pointer; padding:0;">Seleccionar todas</button>
+                            </div>
+                            <div class="tra-colmenas-box" id="traColmenasBox"></div>
+                            <p class="tra-hint" id="traHintColmenas">Elige primero el apiario de origen.</p>
+                        </div>
+
+                        <div class="ap-coords-row cols-2" style="margin-bottom: 0.9rem; gap: 10px;">
+                            <div>
+                                <label class="ap-field-label" for="traDestino">APIARIO DE DESTINO</label>
+                                <select id="traDestino" class="tra-select" required></select>
+                            </div>
+                            <div>
+                                <label class="ap-field-label" for="traFecha">FECHA</label>
+                                <input type="date" id="traFecha" class="ap-field-input" max="{{ date('Y-m-d') }}" required onclick="try{this.showPicker()}catch(e){}" style="cursor: pointer;">
+                            </div>
+                        </div>
+
+                        <div class="ap-form-field" style="margin-bottom: 0.9rem;">
+                            <label class="ap-field-label" for="traMotivoSel">MOTIVO DEL TRASLADO</label>
+                            <select id="traMotivoSel" class="tra-select" onchange="alCambiarMotivoTraslado(this.value)" required></select>
+                            <div id="traMotivoNuevoBox" style="display:none; margin-top: 8px; background: #f0fdf4; padding: 10px; border-radius: 10px; border: 1px solid #bbf7d0;">
+                                <label style="display: block; font-size: 0.72rem; font-weight: 700; color: #166534; margin-bottom: 4px; text-transform: uppercase;">Escribe el nuevo motivo:</label>
+                                <div style="display:flex; gap:6px;">
+                                    <input type="text" id="traMotivoNuevo" class="ap-field-input" maxlength="120" placeholder="Ej: Cercanía a un cultivo en floración" style="flex:1; padding: 7px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.85rem; background:#ffffff;" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarMotivoTraslado();}">
+                                    <button type="button" onclick="confirmarMotivoTraslado()" style="background:#047857; color:#ffffff; border:none; padding:7px 12px; border-radius:8px; font-size:0.80rem; font-weight:700; cursor:pointer; white-space:nowrap;"><i class="fas fa-plus"></i> Usar este</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ap-modal-footer" style="padding:0; border:none;">
+                            <button type="button" class="ap-btn-modal-cancel" onclick="cerrarModalTraslados()">Cancelar</button>
+                            <button type="submit" class="ap-btn-modal-save" id="btnGuardarTraslado">Trasladar colmenas</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Pestaña: historial -->
+                <div id="panelTraHistorial" style="display:none;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 0.8rem;">
+                        <input type="text" id="traBuscar" class="ap-field-input" placeholder="Buscar por colmena, apiario o motivo..." oninput="renderHistorialTraslados()" style="flex:1; min-width:200px;">
+                    </div>
+                    <div class="ap-table-card" style="margin-top:0;">
+                        <div class="ap-table-scroll" style="max-height: 360px; overflow-y:auto;">
+                            <table class="ap-table">
+                                <thead>
+                                    <tr>
+                                        <th>FECHA</th>
+                                        <th>N.° REGISTRO</th>
+                                        <th>COLMENA</th>
+                                        <th>DE → A</th>
+                                        <th>MOTIVO</th>
+                                        <th>RESPONSABLE</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="traHistorialBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="ap-table-footer-row"><div id="traResumen">0 traslados registrados</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @section('scripts')
@@ -322,12 +395,18 @@
 <script>
     window.ColmenasConfig = {
         colmenasList: @json($colmenasFormatted),
-        responsables: @json($responsablesSugeridos ?? []),
-        responsablesUrl: "{{ route('apicola.admin.responsables.store') }}",
         baseUrl: "{{ url('apicola/colmenas') }}",
         storeUrl: "{{ route('apicola.admin.colmenas.store') }}",
         csrfToken: "{{ csrf_token() }}"
     };
+    window.TrasladosConfig = {
+        storeUrl: "{{ route('apicola.admin.traslados.store') }}",
+        historial: @json($trasladosInit ?? []),
+        motivos: @json($motivosTraslado ?? []),
+        apiarios: @json($apiarios->map(fn($a) => ['id' => $a->id_apiarios, 'nombre' => $a->nombre_apiario, 'activo' => $a->estado !== 'Inactivo'])->values()),
+        csrfToken: "{{ csrf_token() }}"
+    };
 </script>
 <script src="{{ asset('modules/apicola/js/colmenas.js') }}?v={{ time() }}"></script>
+<script src="{{ asset('modules/apicola/js/traslados.js') }}?v={{ time() }}"></script>
 @endsection

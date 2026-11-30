@@ -167,7 +167,7 @@ class ReporteController extends Controller
         $apiariosTotal = 0;
 
         try {
-            // Miel = Producción + miel registrada dentro de las inspecciones
+            // La miel sale únicamente del submódulo Producción
             $mielTotal = Produccion::mielTotal($desde, $hasta);
 
             if (\Illuminate\Support\Facades\Schema::hasTable('registro_inspeccion')) {
@@ -216,8 +216,7 @@ class ReporteController extends Controller
                     'id' => 1,
                     'titulo' => 'Reporte Oficial de Producción de Miel',
                     'formato' => 'PDF',
-                    'registros' => DB::table('apicola_producciones')->where('estado', 'Activa')->count()
-                        + DB::table('registro_inspeccion')->whereNull('deleted_at')->where('miel_cosechada', '>', 0)->count(),
+                    'registros' => DB::table('apicola_producciones')->where('estado', 'Activa')->count(),
                     'autor' => Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Sergio Barrera'),
                     'tipo' => 'miel',
                     'fecha' => Carbon::now()->format('d/m/Y')
@@ -242,6 +241,28 @@ class ReporteController extends Controller
                     'registros' => DB::table('apicola_colmenas')->whereNull('deleted_at')->count(),
                     'autor' => Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Sergio Barrera'),
                     'tipo' => 'colmenas',
+                    'fecha' => Carbon::now()->format('d/m/Y')
+                ]
+            ],
+            'traslados' => [
+                [
+                    'id' => 7,
+                    'titulo' => 'Reporte de Traslados de Colmenas entre Apiarios',
+                    'formato' => 'PDF',
+                    'registros' => \Illuminate\Support\Facades\Schema::hasTable('apicola_colmena_traslados') ? DB::table('apicola_colmena_traslados')->count() : 0,
+                    'autor' => Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Sergio Barrera'),
+                    'tipo' => 'traslados',
+                    'fecha' => Carbon::now()->format('d/m/Y')
+                ]
+            ],
+            'alimentacion' => [
+                [
+                    'id' => 6,
+                    'titulo' => 'Reporte de Alimentación de Colmenas',
+                    'formato' => 'PDF',
+                    'registros' => DB::table('apicola_alimentaciones')->where('estado', 'Activa')->count(),
+                    'autor' => Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Sergio Barrera'),
+                    'tipo' => 'alimentacion',
                     'fecha' => Carbon::now()->format('d/m/Y')
                 ]
             ],
@@ -283,14 +304,18 @@ class ReporteController extends Controller
             return $this->getEstadoColmenasData($apiario, $desde, $hasta, $estado);
         } elseif ($tipo === 'bajas') {
             return $this->getBajasData($apiario, $desde, $hasta, $estado);
+        } elseif ($tipo === 'alimentacion') {
+            return $this->getAlimentacionData($apiario, $desde, $hasta, $estado);
+        } elseif ($tipo === 'traslados') {
+            return $this->getTrasladosData($apiario, $desde, $hasta, $estado);
         } else {
             return $this->getInventarioData($apiario, $estado);
         }
     }
 
     /**
-     * Miel por colmena: suma lo registrado en Producción y lo cosechado durante inspecciones.
-     * "Cosechas" cuenta ambos tipos de registro.
+     * Miel por colmena: suma lo registrado en el submódulo Producción.
+     * "Cosechas" es la cantidad de registros de producción de cada colmena.
      */
     private function getProduccionMielData($apiario, $desde, $hasta, $estado)
     {
@@ -299,7 +324,7 @@ class ReporteController extends Controller
         try {
             $colmenas = DB::table('apicola_colmenas')->whereNull('deleted_at')->get()->keyBy('code');
 
-            // 1) Registros del submódulo Producción
+            // Registros del submódulo Producción
             if (\Illuminate\Support\Facades\Schema::hasTable('apicola_producciones')) {
                 $q = DB::table('apicola_producciones')
                     ->join('apicola_colmenas', 'apicola_producciones.colmena_id', '=', 'apicola_colmenas.id')
@@ -310,25 +335,6 @@ class ReporteController extends Controller
                 }
                 foreach ($q->get() as $r) {
                     $porColmena[$r->codigo][] = ['fecha' => $r->fecha, 'kg' => (float) $r->miel_kg, 'responsable' => $r->responsable, 'origen' => 'produccion'];
-                }
-            }
-
-            // 2) Miel cosechada durante inspecciones (solo las que registraron miel)
-            if (\Illuminate\Support\Facades\Schema::hasTable('registro_inspeccion')) {
-                $q = DB::table('registro_inspeccion')
-                    ->join('colmenas', 'registro_inspeccion.id_colmena', '=', 'colmenas.id_colmenas')
-                    ->whereNull('registro_inspeccion.deleted_at')
-                    ->where('registro_inspeccion.miel_cosechada', '>', 0)
-                    ->select('registro_inspeccion.fecha', 'registro_inspeccion.miel_cosechada', 'registro_inspeccion.observaciones', 'colmenas.codigo');
-                if ($desde && $hasta) {
-                    $q->whereBetween('registro_inspeccion.fecha', [$desde, $hasta]);
-                }
-                foreach ($q->get() as $r) {
-                    $resp = null;
-                    if (!empty($r->observaciones) && preg_match('/Responsable:\s*([^|]+)/', $r->observaciones, $m)) {
-                        $resp = trim($m[1]);
-                    }
-                    $porColmena[$r->codigo][] = ['fecha' => $r->fecha, 'kg' => (float) $r->miel_cosechada, 'responsable' => $resp, 'origen' => 'inspeccion'];
                 }
             }
         } catch (\Exception $e) {
@@ -345,7 +351,7 @@ class ReporteController extends Controller
                 'apiario' => $col->apiario_name ?? 'Apiario SENA La Angostura',
                 'colmena' => $code,
                 'ultima_visita' => Carbon::parse($ultimo['fecha'])->format('d/m/Y'),   // última cosecha
-                'visitas' => count($registros),                                         // cosechas (producción + inspecciones)
+                'visitas' => count($registros),                                         // cosechas registradas
                 'miel_kg' => round(array_sum(array_column($registros, 'kg')), 2),
                 'responsable' => $ultimo['responsable'] ?: ($col->responsable ?? 'Sergio Barrera'),
                 'estado' => $col->status ?? 'Activa',
@@ -429,6 +435,106 @@ class ReporteController extends Controller
                         'responsable' => $responsable,
                     ];
                 }
+            }
+        } catch (\Exception $e) {
+            // Silencio
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Traslados de colmenas entre apiarios: una fila por colmena trasladada.
+     * El filtro "apiario" busca el apiario como origen o destino; el filtro "estado" (sentido) lo
+     * limita a las colmenas que salieron de ese apiario o que llegaron a él.
+     */
+    private function getTrasladosData($apiario, $desde, $hasta, $sentido)
+    {
+        $rows = [];
+
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('apicola_colmena_traslados')) {
+                return $rows;
+            }
+
+            $query = DB::table('apicola_colmena_traslados');
+
+            if ($desde && $hasta) {
+                $query->whereBetween('fecha', [$desde, $hasta]);
+            }
+            if ($apiario !== 'all') {
+                if ($sentido === 'salida') {
+                    $query->where('apiario_origen', $apiario);
+                } elseif ($sentido === 'llegada') {
+                    $query->where('apiario_destino', $apiario);
+                } else {
+                    $query->where(function ($q) use ($apiario) {
+                        $q->where('apiario_origen', $apiario)->orWhere('apiario_destino', $apiario);
+                    });
+                }
+            }
+
+            foreach ($query->orderBy('fecha', 'desc')->orderBy('id', 'desc')->get() as $r) {
+                $rows[] = [
+                    'fecha' => Carbon::parse($r->fecha)->format('d/m/Y'),
+                    'registro' => $r->numero_registro,
+                    'colmena' => $r->colmena_code,
+                    'origen' => $r->apiario_origen ?: '—',
+                    'destino' => $r->apiario_destino,
+                    'motivo' => $r->motivo,
+                    'responsable' => $r->responsable,
+                ];
+            }
+        } catch (\Exception $e) {
+            // Silencio
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Alimentación: una fila por colmena alimentada (la cantidad es la parte que le tocó a cada una).
+     * El filtro "apiario" es el apiario de la colmena y el filtro "estado" es el origen del alimento.
+     */
+    private function getAlimentacionData($apiario, $desde, $hasta, $origen)
+    {
+        $rows = [];
+
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('apicola_alimentaciones')) {
+                return $rows;
+            }
+
+            $query = DB::table('apicola_alimentacion_colmenas as r')
+                ->join('apicola_alimentaciones as a', 'r.alimentacion_id', '=', 'a.id')
+                ->join('apicola_colmenas as c', 'r.colmena_id', '=', 'c.id')
+                ->where('a.estado', 'Activa')
+                ->select('a.fecha', 'a.numero_registro', 'a.insumo_nombre', 'a.unidad', 'a.descuenta_inventario', 'a.responsable', 'r.cantidad', 'c.code', 'c.apiario_name');
+
+            if ($desde && $hasta) {
+                $query->whereBetween('a.fecha', [$desde, $hasta]);
+            }
+            if ($apiario !== 'all') {
+                $query->where('c.apiario_name', $apiario);
+            }
+            if ($origen === 'inventario') {
+                $query->where('a.descuenta_inventario', 1);
+            } elseif ($origen === 'fuera') {
+                $query->where('a.descuenta_inventario', 0);
+            }
+
+            foreach ($query->orderBy('a.fecha', 'desc')->orderBy('a.id', 'desc')->orderBy('c.code')->get() as $r) {
+                $rows[] = [
+                    'fecha' => Carbon::parse($r->fecha)->format('d/m/Y'),
+                    'registro' => $r->numero_registro,
+                    'colmena' => $r->code,
+                    'apiario' => $r->apiario_name,
+                    'alimento' => $r->insumo_nombre,
+                    'cantidad' => (float) $r->cantidad,
+                    'unidad' => $r->unidad,
+                    'origen' => $r->descuenta_inventario ? 'Inventario' : 'Fuera de inventario',
+                    'responsable' => $r->responsable,
+                ];
             }
         } catch (\Exception $e) {
             // Silencio

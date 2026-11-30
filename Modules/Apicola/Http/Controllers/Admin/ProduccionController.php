@@ -37,8 +37,6 @@ class ProduccionController extends Controller
 
         $produccionesInit = $this->listado();
         $inspeccionesResumen = $this->resumenInspecciones();
-        $responsablesSugeridos = Responsable::todos();
-        $mielInspeccionesMensual = Produccion::mielInspeccionesMensual(12);
         $esAprendiz = $aprendiz;
 
         return view('apicola::Admin.Produccion.index', compact(
@@ -46,8 +44,6 @@ class ProduccionController extends Controller
             'colmenas',
             'produccionesInit',
             'inspeccionesResumen',
-            'responsablesSugeridos',
-            'mielInspeccionesMensual',
             'esAprendiz'
         ));
     }
@@ -88,8 +84,6 @@ class ProduccionController extends Controller
     {
         $resumen = [];
         try {
-            $kgInspeccion = Produccion::mielInspeccionesPorColmena();
-
             $rows = DB::table('registro_inspeccion')
                 ->join('colmenas', 'registro_inspeccion.id_colmena', '=', 'colmenas.id_colmenas')
                 ->whereNull('registro_inspeccion.deleted_at')
@@ -101,7 +95,6 @@ class ProduccionController extends Controller
             foreach ($rows as $r) {
                 $code = $r->codigo;
                 $resumen[$code]['total'] = ($resumen[$code]['total'] ?? 0) + 1;
-                $resumen[$code]['kg'] = $kgInspeccion[$code] ?? 0;
                 if (count($resumen[$code]['lista'] ?? []) < 5) {
                     $resumen[$code]['lista'][] = [
                         'regNumber' => $r->numero_registro ?: 'REG-' . str_pad($r->id_registro, 4, '0', STR_PAD_LEFT),
@@ -117,28 +110,18 @@ class ProduccionController extends Controller
         return $resumen;
     }
 
-    /**
-     * Nombre con el que se guarda el responsable (el administrador lo agrega a la lista compartida).
-     */
-    protected function nombreResponsable(string $nombre): string
-    {
-        return Responsable::registrar($nombre);
-    }
-
     protected function reglas(Request $request): array
     {
         return $request->validate([
             'colmena_code' => ['required', 'string', 'exists:apicola_colmenas,code'],
             'fecha' => ['required', 'date', 'before_or_equal:today'],
             'miel_kg' => ['required', 'numeric', 'gt:0', 'max:99999'],
-            'responsable' => ['required', 'string', 'max:150', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/u'],
             'observaciones' => ['nullable', 'string', 'max:500'],
         ], [
             'colmena_code.exists' => 'La colmena seleccionada no existe.',
             'fecha.before_or_equal' => 'La fecha de la producción no puede ser futura.',
             'miel_kg.gt' => 'La miel cosechada debe ser mayor a 0 kg.',
             'miel_kg.numeric' => 'La miel cosechada debe ser un número.',
-            'responsable.regex' => 'El responsable es inválido: no puede contener números, solo nombres reales de personas.',
         ]);
     }
 
@@ -156,7 +139,7 @@ class ProduccionController extends Controller
             'colmena_id' => $colmena->id,
             'fecha' => $v['fecha'],
             'miel_kg' => $v['miel_kg'],
-            'responsable' => $this->nombreResponsable($v['responsable']),
+            'responsable' => Responsable::delUsuario(),
             'observaciones' => $v['observaciones'] ?? null,
             'estado' => 'Activa',
             'user_id' => auth()->id(),
@@ -185,7 +168,6 @@ class ProduccionController extends Controller
             'colmena_id' => $colmena->id,
             'fecha' => $v['fecha'],
             'miel_kg' => $v['miel_kg'],
-            'responsable' => $this->nombreResponsable($v['responsable']),
             'observaciones' => $v['observaciones'] ?? null,
         ]);
 

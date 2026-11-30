@@ -1,10 +1,18 @@
+@php
+    // Plantilla única del módulo: el apicultor y el aprendiz la comparten. Según el rol solo
+    // cambian las opciones del menú y el nombre del rol.
+    $menuAprendiz = request()->routeIs('apicola.aprendiz.*');
+    $base = $menuAprendiz ? 'apicola.aprendiz' : 'apicola.admin';
+    $rolVisible = $menuAprendiz ? 'Aprendiz' : 'Apicultor';
+    $nombreCuenta = Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Usuario');
+@endphp
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Panel de Administración • SENA APÍCOLA')</title>
+    <title>@yield('title', 'Módulo Apícola • SENA APÍCOLA')</title>
     <link rel="icon" type="image/png" href="{{ asset('modules/apicola/img/logo.png') }}?v={{ time() }}">
 
     <!-- Google Fonts: Nunito + Open Sans (Tipografía oficial ERP SENA Empresa) + Caveat -->
@@ -16,8 +24,10 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
 
-    <!-- Mapbox GL JS (Mapas interactivos de apiarios) -->
+    @unless($menuAprendiz)
+    <!-- Mapbox GL JS (Mapas interactivos de apiarios, solo para el apicultor) -->
     <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" />
+    @endunless
 
     <link rel="stylesheet" href="{{ asset('modules/apicola/css/layout.css') }}">
 
@@ -47,6 +57,7 @@
         <!-- Menú de Navegación -->
         <ul class="ap-nav-list" id="apNavList">
 
+            @unless($menuAprendiz)
             <!-- 1. Inicio -->
             <li class="ap-nav-item {{ request()->routeIs('apicola.admin.dashboard') || request()->routeIs('apicola.dashboard') ? 'active' : '' }}">
                 <a href="{{ route('apicola.admin.dashboard') }}" class="ap-nav-link">
@@ -77,43 +88,50 @@
                 </a>
             </li>
 
+            @endunless
+
             @php
-                $isInspeccionRoute = request()->routeIs('apicola.admin.inspecciones.*') 
-                    || request()->routeIs('apicola.admin.colmenas.inspecciones')
-                    || request()->is('*inspeccion*');
-                $isProduccionRoute = request()->routeIs('apicola.admin.producciones.*')
-                    || request()->routeIs('apicola.admin.colmenas.producciones')
-                    || request()->is('apicola/producciones*')
-                    || request()->is('apicola/colmenas/*/producciones');
-                $isColmenaDirect = (request()->routeIs('apicola.colmenas.*') || request()->routeIs('apicola.admin.colmenas.*') || request()->is('apicola/colmenas*')) && !$isInspeccionRoute && !$isProduccionRoute;
+                $isInspeccionRoute = request()->routeIs('apicola.*.inspecciones.*', 'apicola.*.colmenas.inspecciones');
+                $isProduccionRoute = request()->routeIs('apicola.*.producciones.*', 'apicola.*.colmenas.producciones');
+                $isAlimentacionRoute = request()->routeIs('apicola.*.alimentaciones.*', 'apicola.*.colmenas.alimentaciones');
+                $isColmenaDirect = request()->routeIs('apicola.colmenas.*', 'apicola.admin.colmenas.*', 'apicola.aprendiz.colmenas.*', 'apicola.aprendiz.dashboard', 'apicola.aprendiz.dashboard.alias')
+                    && !$isInspeccionRoute && !$isProduccionRoute && !$isAlimentacionRoute;
             @endphp
             <!-- 4. Módulo: Colmenas -->
             <li class="ap-nav-item {{ $isColmenaDirect ? 'active' : '' }}">
-                <a href="{{ route('apicola.admin.colmenas.index') }}" class="ap-nav-link">
+                <a href="{{ route($base . '.colmenas.index') }}" class="ap-nav-link">
                     <span class="ap-nav-icon">
                         <i class="fas fa-boxes-stacked"></i>
                     </span>
                     <span>Colmenas</span>
                 </a>
-                <!-- Submódulos: Inspección y Producción -->
+                <!-- Submódulos: Inspección, Producción y Alimentación -->
                 <ul class="ap-sub-list">
                     <li>
-                        <a href="{{ route('apicola.admin.inspecciones.index') }}" 
+                        <a href="{{ route($base . '.inspecciones.index') }}" 
                            class="ap-sub-link {{ $isInspeccionRoute ? 'active-sub' : '' }}">
                             <i class="fas fa-clipboard-check" style="font-size: 0.78rem;"></i>
                             <span>Inspección</span>
                         </a>
                     </li>
                     <li>
-                        <a href="{{ route('apicola.admin.producciones.index') }}" 
+                        <a href="{{ route($base . '.producciones.index') }}" 
                            class="ap-sub-link {{ $isProduccionRoute ? 'active-sub' : '' }}">
                             <i class="fas fa-jar" style="font-size: 0.78rem;"></i>
                             <span>Producción</span>
                         </a>
                     </li>
+                    <li>
+                        <a href="{{ route($base . '.alimentaciones.index') }}"
+                           class="ap-sub-link {{ $isAlimentacionRoute ? 'active-sub' : '' }}">
+                            <i class="fas fa-bowl-food" style="font-size: 0.78rem;"></i>
+                            <span>Alimentación</span>
+                        </a>
+                    </li>
                 </ul>
             </li>
 
+            @unless($menuAprendiz)
             @php
                 $isMovimientosRoute = request()->routeIs('apicola.admin.inventario.movimientos.*') 
                     || request()->is('apicola/inventario/movimientos*')
@@ -159,6 +177,7 @@
                     <span>Reportes</span>
                 </a>
             </li>
+            @endunless
         </ul>
 
         <!-- Slogan Sostenible Artístico en el pie del Sidebar -->
@@ -187,10 +206,10 @@
                         </div>
                         <div class="ap-nav-profile-meta">
                             <span class="ap-nav-profile-name">
-                                {{ Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Sergio Barrera') }}
+                                {{ $nombreCuenta }}
                             </span>
                             <span class="ap-nav-profile-role">
-                                Apicultor
+                                {{ $rolVisible }}
                             </span>
                         </div>
                         <i class="fas fa-chevron-down ap-profile-chevron" id="apProfileChevron"></i>
@@ -200,11 +219,11 @@
                     <div class="ap-profile-dropdown-menu" id="apProfileMenu">
                         <div class="ap-dropdown-header">
                             <div class="ap-dropdown-avatar">
-                                {{ Auth::user()?->initials ?? strtoupper(substr(Auth::user()?->nickname ?? 'SB', 0, 2)) }}
+                                {{ Auth::user()?->initials ?? strtoupper(substr($nombreCuenta, 0, 2)) }}
                             </div>
                             <div class="ap-dropdown-user-info">
-                                <div class="ap-dropdown-user-name">{{ Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Sergio Barrera') }}</div>
-                                <div class="ap-dropdown-user-role"><i class="fas fa-shield-alt" style="color: #10b981;"></i> Apicultor</div>
+                                <div class="ap-dropdown-user-name">{{ $nombreCuenta }}</div>
+                                <div class="ap-dropdown-user-role"><i class="fas fa-shield-alt" style="color: #10b981;"></i> {{ $rolVisible }}</div>
                             </div>
                         </div>
                         <div class="ap-dropdown-divider"></div>
@@ -232,8 +251,10 @@
         <span id="apToastText">Acción completada con éxito</span>
     </div>
 
+    @unless($menuAprendiz)
     <!-- Mapbox GL JS -->
     <script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+    @endunless
 
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

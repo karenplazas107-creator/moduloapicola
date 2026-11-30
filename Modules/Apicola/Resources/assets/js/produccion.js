@@ -12,8 +12,6 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         if (soloRegistro) {
-            const bloque = document.getElementById('bloqueResponsableProduccion');
-            if (bloque) bloque.style.display = 'none';
             const btnEditarDetalle = document.getElementById('btnEditFromProduccionDetail');
             if (btnEditarDetalle) btnEditarDetalle.style.display = 'none';
         }
@@ -48,12 +46,9 @@
         const dePro = meses.map(m => producciones
             .filter(p => p.estado !== 'Inactiva' && filtraColmena(p.colmena) && (p.fechaRaw || '').startsWith(m.key))
             .reduce((t, p) => t + (parseFloat(p.mielKg) || 0), 0));
-        const deInsp = meses.map(m => (cfg.mielInspeccionesMensual || [])
-            .filter(x => x.mes === m.key && filtraColmena(x.colmena))
-            .reduce((t, x) => t + (parseFloat(x.kg) || 0), 0));
 
         const redondear = (n) => Math.round(n * 100) / 100;
-        const total = dePro.reduce((a, b) => a + b, 0) + deInsp.reduce((a, b) => a + b, 0);
+        const total = dePro.reduce((a, b) => a + b, 0);
         const sub = document.getElementById('graficaSubtitulo');
         if (sub) sub.textContent = `${activeColmena ? 'Colmena ' + activeColmena : 'Todas las colmenas'} · últimos 12 meses · ${fmtKg(total)} kg`;
 
@@ -63,25 +58,23 @@
             data: {
                 labels: meses.map(m => m.label),
                 datasets: [
-                    { label: 'Producción', data: dePro.map(redondear), backgroundColor: '#047857', borderRadius: 4, stack: 'miel' },
-                    { label: 'Cosechada en inspecciones', data: deInsp.map(redondear), backgroundColor: '#f59e0b', borderRadius: 4, stack: 'miel' }
+                    { label: 'Miel cosechada', data: dePro.map(redondear), backgroundColor: '#047857', borderRadius: 4 }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'bottom' },
+                    legend: { display: false },
                     tooltip: {
                         callbacks: {
-                            label: (ctx) => ` ${ctx.dataset.label}: ${fmtKg(ctx.parsed.y)} kg`,
-                            footer: (items) => `Total del mes: ${fmtKg(items.reduce((s, i) => s + i.parsed.y, 0))} kg`
+                            label: (ctx) => ` ${ctx.dataset.label}: ${fmtKg(ctx.parsed.y)} kg`
                         }
                     }
                 },
                 scales: {
-                    x: { stacked: true, grid: { display: false } },
-                    y: { stacked: true, beginAtZero: true, title: { display: true, text: 'kg de miel' } }
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, title: { display: true, text: 'kg de miel' } }
                 }
             }
         });
@@ -207,11 +200,10 @@
                 </div>`).join('');
         }
 
-        // Miel total de la colmena = producción vigente + miel cosechada durante inspecciones
+        // Miel total de la colmena = su producción vigente
         const kgProd = producciones
             .filter(p => p.colmena === activeColmena && p.estado !== 'Inactiva')
             .reduce((t, p) => t + (parseFloat(p.mielKg) || 0), 0);
-        const kgInsp = resumen ? (parseFloat(resumen.kg) || 0) : 0;
 
         box.innerHTML = `
             <div class="prod-related-title">
@@ -220,78 +212,9 @@
             </div>
             ${filas}
             <div class="prod-related-row" style="font-weight:800; color:#0f172a;">
-                <span>Miel total de la colmena (producción ${fmtKg(kgProd)} kg + inspecciones ${fmtKg(kgInsp)} kg)</span>
-                <span>${fmtKg(kgProd + kgInsp)} kg</span>
+                <span>Miel total de la colmena</span>
+                <span>${fmtKg(kgProd)} kg</span>
             </div>`;
-    }
-
-    // ---------------------------------------------------------------- responsable (lista compartida)
-    function buildResponsablesOptions(selectedVal) {
-        const lista = Array.isArray(cfg.responsables) ? cfg.responsables.slice() : [];
-        if (!lista.some(n => String(n).toLowerCase() === 'sergio barrera')) lista.unshift('SERGIO BARRERA');
-        if (selectedVal && !lista.some(n => String(n).toLowerCase() === String(selectedVal).toLowerCase())) lista.push(selectedVal);
-        const sel = selectedVal ? String(selectedVal).toLowerCase() : '';
-        return `<option value="" disabled ${sel ? '' : 'selected'}>Selecciona un responsable...</option>`
-            + lista.map(n => `<option value="${esc(n)}" ${String(n).toLowerCase() === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')
-            + `<option value="__otro__" style="color: #047857; font-weight: 700;">➕ Añadir a otro...</option>`;
-    }
-
-    function handleProduccionRespSelect(val) {
-        const cont = document.getElementById('containerOtroRespProduccion');
-        const input = document.getElementById('modalProduccionOtroRespInput');
-        const hidden = document.getElementById('modalProduccionResponsable');
-        if (val === '__otro__') {
-            if (cont) cont.style.display = 'block';
-            if (input) { input.value = ''; input.focus(); }
-            if (hidden) hidden.value = '';
-        } else {
-            if (cont) cont.style.display = 'none';
-            if (hidden) hidden.value = val;
-        }
-    }
-
-    function confirmarOtroResponsableProduccion() {
-        const input = document.getElementById('modalProduccionOtroRespInput');
-        const select = document.getElementById('modalProduccionRespSelect');
-        const hidden = document.getElementById('modalProduccionResponsable');
-        const cont = document.getElementById('containerOtroRespProduccion');
-        const nuevo = (input?.value || '').trim();
-
-        const aviso = (icon, title, text) => Swal.fire({ icon, title, text, confirmButtonColor: '#286043' });
-
-        if (!nuevo) { aviso('warning', 'Nombre requerido', 'Escribe el nombre del responsable.'); input?.focus(); return false; }
-        if (/\d/.test(nuevo) || !/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]+$/.test(nuevo) || nuevo.length < 3) {
-            aviso('error', 'Nombre inválido', 'Ingresa un nombre real de persona (solo letras, mínimo 3 caracteres).');
-            input?.focus();
-            return false;
-        }
-
-        const existente = Array.from(select.options).find(o => o.value.toLowerCase() === nuevo.toLowerCase());
-        const valor = existente ? existente.value : nuevo;
-        if (!existente) {
-            const opt = new Option(nuevo, nuevo, true, true);
-            select.insertBefore(opt, Array.from(select.options).find(o => o.value === '__otro__'));
-            if (!Array.isArray(cfg.responsables)) cfg.responsables = [];
-            cfg.responsables.push(nuevo);
-            fetch(cfg.responsablesUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
-                body: JSON.stringify({ nombre: nuevo })
-            }).catch(() => {});
-        }
-        select.value = valor;
-        if (hidden) hidden.value = valor;
-        if (cont) cont.style.display = 'none';
-        return true;
-    }
-
-    // ---------------------------------------------------------------- modal registrar / editar
-    function resetRespUI(valor) {
-        const select = document.getElementById('modalProduccionRespSelect');
-        select.innerHTML = buildResponsablesOptions(valor || '');
-        document.getElementById('modalProduccionResponsable').value = valor || '';
-        document.getElementById('containerOtroRespProduccion').style.display = 'none';
-        document.getElementById('modalProduccionOtroRespInput').value = '';
     }
 
     function openNewProduccionModal() {
@@ -307,7 +230,6 @@
         document.getElementById('modalProduccionFecha').value = new Date().toISOString().split('T')[0];
         document.getElementById('modalProduccionMiel').value = '';
         document.getElementById('modalProduccionObs').value = '';
-        resetRespUI('');
 
         document.getElementById('modalProduccionBackdrop').classList.add('is-open');
     }
@@ -323,7 +245,6 @@
         document.getElementById('modalProduccionFecha').value = p.fechaRaw;
         document.getElementById('modalProduccionMiel').value = p.mielKg;
         document.getElementById('modalProduccionObs').value = p.notas || '';
-        resetRespUI(p.responsable);
 
         closeProduccionDetailModal();
         document.getElementById('modalProduccionBackdrop').classList.add('is-open');
@@ -337,20 +258,6 @@
         e.preventDefault();
 
         const id = document.getElementById('modalProduccionId').value;
-        const select = document.getElementById('modalProduccionRespSelect');
-        const hidden = document.getElementById('modalProduccionResponsable');
-
-        if (!soloRegistro && select.value === '__otro__') {
-            if (!confirmarOtroResponsableProduccion()) return;
-        }
-        const responsable = soloRegistro
-            ? String(cfg.responsableFijo || '').trim()
-            : (hidden.value || (select.value !== '__otro__' ? select.value : '')).trim();
-        if (!responsable) {
-            Swal.fire({ icon: 'warning', title: 'Responsable requerido', text: 'Selecciona un responsable o añade uno nuevo.', confirmButtonColor: '#286043' });
-            return;
-        }
-
         const miel = parseFloat(document.getElementById('modalProduccionMiel').value);
         if (!miel || miel <= 0) {
             Swal.fire({ icon: 'warning', title: 'Miel inválida', text: 'La miel cosechada debe ser mayor a 0 kg.', confirmButtonColor: '#286043' });
@@ -361,7 +268,6 @@
             colmena_code: document.getElementById('modalProduccionColmena').value,
             fecha: document.getElementById('modalProduccionFecha').value,
             miel_kg: miel,
-            responsable: responsable,
             observaciones: document.getElementById('modalProduccionObs').value.trim()
         };
 
@@ -484,7 +390,6 @@
         filterProducciones, changeActiveColmena,
         openNewProduccionModal, openEditProduccionModal, closeProduccionModal, saveProduccionForm,
         openProduccionDetailModal, closeProduccionDetailModal,
-        desactivarProduccion, toggleProduccionStatus,
-        handleProduccionRespSelect, confirmarOtroResponsableProduccion
+        desactivarProduccion, toggleProduccionStatus
     });
 })();

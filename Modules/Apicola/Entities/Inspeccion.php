@@ -19,7 +19,6 @@ class Inspeccion extends Model
         'id_colmena',
         'numero_registro',
         'fecha',
-        'miel_cosechada',
         'estado_colmena',
         'presencia_miel',
         'reina_vista',
@@ -32,7 +31,6 @@ class Inspeccion extends Model
 
     protected $casts = [
         'fecha' => 'date',
-        'miel_cosechada' => 'decimal:2',
         'presencia_miel' => 'boolean',
         'reina_vista' => 'boolean',
         'reina_marcada' => 'boolean',

@@ -28,10 +28,10 @@ class InspeccionController extends Controller
             ->orderBy('nombre', 'asc')
             ->get();
         $enfermedadesDisponibles = $enfermedades->pluck('nombre')->toArray();
-        $responsablesSugeridos = \Modules\Apicola\Entities\Responsable::todos();
         $produccionResumen = \Modules\Apicola\Entities\Produccion::resumenPorColmena();
 
-        return view('apicola::Admin.Colmenas.inspeccion', compact('selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'responsablesSugeridos', 'produccionResumen'));
+        $laboresPersonalizadas = $this->laboresPersonalizadas();
+        return view('apicola::Admin.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'produccionResumen'));
     }
 
     /**
@@ -48,10 +48,10 @@ class InspeccionController extends Controller
             ->orderBy('nombre', 'asc')
             ->get();
         $enfermedadesDisponibles = $enfermedades->pluck('nombre')->toArray();
-        $responsablesSugeridos = \Modules\Apicola\Entities\Responsable::todos();
         $produccionResumen = \Modules\Apicola\Entities\Produccion::resumenPorColmena();
 
-        return view('apicola::Admin.Colmenas.inspeccion', compact('selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'responsablesSugeridos', 'produccionResumen'));
+        $laboresPersonalizadas = $this->laboresPersonalizadas();
+        return view('apicola::Admin.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'produccionResumen'));
     }
 
     /**
@@ -68,6 +68,7 @@ class InspeccionController extends Controller
                 ->get();
 
             $enfermedades = DB::table('enfermedades_registro')->get()->groupBy('id_registro');
+            $laboresRegistro = $this->laboresPorRegistro();
 
             // Mapa de usuarios para mostrar nombres reales de aprendices y administradores
             $usersMap = DB::table('users')
@@ -76,7 +77,7 @@ class InspeccionController extends Controller
                 ->get()
                 ->keyBy('id');
 
-            return $visitasDb->map(function ($r) use ($enfermedades, $usersMap) {
+            return $visitasDb->map(function ($r) use ($laboresRegistro, $enfermedades, $usersMap) {
                 $enfs = $enfermedades->has($r->id_registro) 
                     ? $enfermedades[$r->id_registro]->pluck('nombre_enfermedad')->toArray() 
                     : [];
@@ -96,13 +97,12 @@ class InspeccionController extends Controller
                     'fecha' => \Carbon\Carbon::parse($r->fecha)->format('d/m/Y'),
                     'estadoGeneral' => $r->estado_colmena ?: 'Bueno',
                     'presenciaMiel' => $r->presencia_miel ? 'Bueno' : 'Regular',
-                    'mielKg' => (float)$r->miel_cosechada,
                     'reinaVista' => (bool)$r->reina_vista,
                     'reinaMarcada' => (bool)$r->reina_marcada,
                     'colorMarca' => $r->color_reina ?: 'Sin marcar',
                     'responsable' => $responsable,
                     'enfermedades' => $enfs,
-                    'labores' => [],
+                    'labores' => $laboresRegistro[$r->id_registro] ?? [],
                     'alimenSuministrada' => $r->alimentacion_suministrada ?: '',
                     'notas' => $r->observaciones ?: '',
                     'estado' => !empty($r->estado) ? $r->estado : (!empty($r->deleted_at) ? 'Inactiva' : 'Activa'),
@@ -138,6 +138,7 @@ class InspeccionController extends Controller
         ));
 
         $this->guardarEnfermedades($idRegistro, (array) $request->input('diseases', []));
+        $this->guardarLabores($idRegistro, (array) $request->input('tasks', []));
         \Modules\Apicola\Entities\Colmena::recalcularUltimaVisita($colmena->code);
 
         if ($request->wantsJson() || $request->ajax()) {
@@ -162,6 +163,7 @@ class InspeccionController extends Controller
         }
 
         $this->validarInspeccion($request);
+        $request->attributes->set('responsable_original', $this->responsableDe($registro));
 
         $resuelto = $this->resolverColmena($request->input('colmena_code'));
         if ($resuelto instanceof \Illuminate\Http\JsonResponse) {
@@ -177,6 +179,7 @@ class InspeccionController extends Controller
         ));
 
         $this->guardarEnfermedades((int) $id, (array) $request->input('diseases', []));
+        $this->guardarLabores((int) $id, (array) $request->input('tasks', []));
 
         \Modules\Apicola\Entities\Colmena::recalcularUltimaVisita($colmena->code);
         if ($codigoAnterior && $codigoAnterior !== $colmena->code) {

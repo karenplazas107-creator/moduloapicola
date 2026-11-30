@@ -62,6 +62,10 @@
                     Reporte de Producción de Miel
                 @elseif($tipo === 'inspeccion')
                     Reporte de Inspecciones de Colmenas
+                @elseif($tipo === 'traslados')
+                    Traslados de Colmenas entre Apiarios
+                @elseif($tipo === 'alimentacion')
+                    Reporte de Alimentación de Colmenas
                 @elseif($tipo === 'colmenas')
                     Censo y Estado Sanitario de Colmenas
                 @elseif($tipo === 'bajas')
@@ -106,6 +110,32 @@
                 <div class="kpi-mini-card">
                     <span class="kpi-mini-label">Colmenas Inspeccionadas</span>
                     <span class="kpi-mini-value">{{ count(array_unique(array_column($data, 'colmena'))) }}</span>
+                </div>
+            @elseif($tipo === 'traslados')
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Traslados</span>
+                    <span class="kpi-mini-value green">{{ count(array_unique(array_column($data, 'registro'))) }}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Colmenas Trasladadas</span>
+                    <span class="kpi-mini-value amber">{{ count(array_unique(array_column($data, 'colmena'))) }}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Apiarios Involucrados</span>
+                    <span class="kpi-mini-value">{{ count(array_unique(array_filter(array_merge(array_column($data, 'origen'), array_column($data, 'destino')), fn($x) => $x && $x !== '—'))) }}</span>
+                </div>
+            @elseif($tipo === 'alimentacion')
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Alimentaciones</span>
+                    <span class="kpi-mini-value green">{{ count(array_unique(array_column($data, 'registro'))) }}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Colmenas Alimentadas</span>
+                    <span class="kpi-mini-value amber">{{ count(array_unique(array_column($data, 'colmena'))) }}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Alimentos Distintos</span>
+                    <span class="kpi-mini-value">{{ count(array_unique(array_column($data, 'alimento'))) }}</span>
                 </div>
             @elseif($tipo === 'colmenas')
                 <div class="kpi-mini-card">
@@ -175,6 +205,26 @@
                         <th style="width: 23%; text-align: left;">Enfermedades</th>
                         <th style="width: 17%; text-align: left;">Responsable</th>
                     </tr>
+                @elseif($tipo === 'traslados')
+                    <tr>
+                        <th style="width: 10%; text-align: center;">Fecha</th>
+                        <th style="width: 11%; text-align: center;">N.° Registro</th>
+                        <th style="width: 9%; text-align: center;">Colmena</th>
+                        <th style="width: 17%; text-align: left;">Origen</th>
+                        <th style="width: 17%; text-align: left;">Destino</th>
+                        <th style="width: 22%; text-align: left;">Motivo</th>
+                        <th style="width: 14%; text-align: left;">Responsable</th>
+                    </tr>
+                @elseif($tipo === 'alimentacion')
+                    <tr>
+                        <th style="width: 11%; text-align: center;">Fecha</th>
+                        <th style="width: 12%; text-align: center;">N.° Registro</th>
+                        <th style="width: 10%; text-align: center;">Colmena</th>
+                        <th style="width: 23%; text-align: left;">Alimento</th>
+                        <th style="width: 14%; text-align: right;">Cantidad</th>
+                        <th style="width: 14%; text-align: center;">Origen</th>
+                        <th style="width: 16%; text-align: left;">Responsable</th>
+                    </tr>
                 @elseif($tipo === 'colmenas')
                     <tr>
                         <th style="width: 12%; text-align: center;">Código</th>
@@ -235,6 +285,26 @@
                             </td>
                             <td style="text-align: left;">{{ $row['reina'] ?? '-' }}</td>
                             <td style="text-align: left;">{{ !empty($row['enfermedades']) ? $row['enfermedades'] : 'Ninguna' }}</td>
+                            <td style="text-align: left;">{{ $row['responsable'] ?? '-' }}</td>
+                        </tr>
+                    @elseif($tipo === 'traslados')
+                        <tr>
+                            <td style="text-align: center;">{{ $row['fecha'] ?? '-' }}</td>
+                            <td style="text-align: center;">{{ $row['registro'] ?? '-' }}</td>
+                            <td style="text-align: center;"><span class="badge-colmena-print">{{ $row['colmena'] ?? '-' }}</span></td>
+                            <td style="text-align: left;">{{ $row['origen'] ?? '-' }}</td>
+                            <td style="text-align: left;"><strong>{{ $row['destino'] ?? '-' }}</strong></td>
+                            <td style="text-align: left;">{{ $row['motivo'] ?? '-' }}</td>
+                            <td style="text-align: left;">{{ $row['responsable'] ?? '-' }}</td>
+                        </tr>
+                    @elseif($tipo === 'alimentacion')
+                        <tr>
+                            <td style="text-align: center;">{{ $row['fecha'] ?? '-' }}</td>
+                            <td style="text-align: center;">{{ $row['registro'] ?? '-' }}</td>
+                            <td style="text-align: center;"><span class="badge-colmena-print">{{ $row['colmena'] ?? '-' }}</span></td>
+                            <td style="text-align: left;"><strong>{{ $row['alimento'] ?? '-' }}</strong></td>
+                            <td style="text-align: right;"><strong>{{ rtrim(rtrim(number_format((float)($row['cantidad'] ?? 0), 3, ',', '.'), '0'), ',') }} {{ $row['unidad'] ?? '' }}</strong></td>
+                            <td style="text-align: center;">{{ $row['origen'] ?? '-' }}</td>
                             <td style="text-align: left;">{{ $row['responsable'] ?? '-' }}</td>
                         </tr>
                     @elseif($tipo === 'colmenas')

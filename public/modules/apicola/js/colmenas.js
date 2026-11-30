@@ -179,125 +179,6 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         }
     }
 
-    function handleColmenaRespSelect(val) {
-        const container = document.getElementById('containerOtroRespColmena');
-        const inputOtro = document.getElementById('modalColmenaOtroRespInput');
-        const hidden = document.getElementById('modalColmenaResponsable');
-        const errorSpan = document.getElementById('errorNumeroRespColmena');
-
-        if (errorSpan) errorSpan.style.display = 'none';
-        if (inputOtro) inputOtro.style.borderColor = '#cbd5e1';
-
-        if (val === '__otro__') {
-            if (container) container.style.display = 'block';
-            if (inputOtro) {
-                inputOtro.value = '';
-                inputOtro.focus();
-            }
-            if (hidden) hidden.value = '';
-        } else {
-            if (container) container.style.display = 'none';
-            if (hidden) hidden.value = val;
-        }
-    }
-
-    // ==================== RESPONSABLES COMPARTIDOS ====================
-    // La lista viene del servidor (tabla apicola_responsables + responsables ya usados) y es la misma
-    // en apiarios, colmenas e inspecciones.
-    function buildResponsablesOptions(placeholder, selectedVal) {
-        const cfg = window.ColmenasConfig || {};
-        const lista = Array.isArray(cfg.responsables) ? cfg.responsables.slice() : [];
-        if (!lista.some(n => String(n).toLowerCase() === 'sergio barrera')) lista.unshift('SERGIO BARRERA');
-        if (selectedVal && !lista.some(n => String(n).toLowerCase() === String(selectedVal).toLowerCase())) lista.push(selectedVal);
-        const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-        const sel = selectedVal ? String(selectedVal).toLowerCase() : '';
-        return `<option value="" disabled ${sel ? '' : 'selected'}>${placeholder}</option>`
-            + lista.map(n => `<option value="${esc(n)}" ${String(n).toLowerCase() === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')
-            + `<option value="__otro__" style="color: #047857; font-weight: 700;">➕ Añadir a otro...</option>`;
-    }
-
-    function guardarResponsableServidor(nombre) {
-        const cfg = window.ColmenasConfig || {};
-        if (!Array.isArray(cfg.responsables)) cfg.responsables = [];
-        if (!cfg.responsables.some(n => String(n).toLowerCase() === nombre.toLowerCase())) cfg.responsables.push(nombre);
-        if (!cfg.responsablesUrl) return;
-        fetch(cfg.responsablesUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': cfg.csrfToken || (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '')
-            },
-            body: JSON.stringify({ nombre })
-        }).catch(() => {});
-    }
-
-    function confirmarOtroResponsableColmena() {
-        const inputOtro = document.getElementById('modalColmenaOtroRespInput');
-        const select = document.getElementById('modalColmenaRespSelect');
-        const hidden = document.getElementById('modalColmenaResponsable');
-        const container = document.getElementById('containerOtroRespColmena');
-        const errorSpan = document.getElementById('errorNumeroRespColmena');
-
-        const nuevo = (inputOtro?.value || '').trim();
-        if (!nuevo) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Nombre requerido',
-                text: 'Por favor escribe el nombre del responsable para poder guardarlo.',
-                confirmButtonColor: '#286043'
-            });
-            inputOtro?.focus();
-            return false;
-        }
-
-        // Validación estricta: NO NÚMEROS EN RESPONSABLE
-        if (/\d/.test(nuevo)) {
-            if (errorSpan) errorSpan.style.display = 'block';
-            inputOtro.style.borderColor = '#dc2626';
-            Swal.fire({
-                icon: 'error',
-                title: 'Nombre inválido',
-                text: 'No se permiten números en el responsable. Solo se aceptan datos reales de personas.',
-                confirmButtonColor: '#286043'
-            });
-            inputOtro.focus();
-            return false;
-        }
-
-        const regexSoloLetras = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/;
-        if (!regexSoloLetras.test(nuevo) || nuevo.length < 3) {
-            if (errorSpan) errorSpan.style.display = 'block';
-            inputOtro.style.borderColor = '#dc2626';
-            Swal.fire({
-                icon: 'error',
-                title: 'Nombre inválido',
-                text: 'Por favor ingresa un nombre real de persona válido (solo letras, mínimo 3 caracteres).',
-                confirmButtonColor: '#286043'
-            });
-            inputOtro.focus();
-            return false;
-        }
-
-        if (errorSpan) errorSpan.style.display = 'none';
-        inputOtro.style.borderColor = '#10b981';
-
-        let existingOpt = Array.from(select.options).find(o => o.value.toLowerCase() === nuevo.toLowerCase());
-        if (!existingOpt) {
-            const opt = new Option(nuevo, nuevo, true, true);
-            const otroOpt = Array.from(select.options).find(o => o.value === '__otro__');
-            if (otroOpt) select.insertBefore(opt, otroOpt);
-            else select.appendChild(opt);
-        }
-
-        guardarResponsableServidor(nuevo);
-        const valorFinal = existingOpt ? existingOpt.value : nuevo;
-        select.value = valorFinal;
-        if (hidden) hidden.value = valorFinal;
-        if (container) container.style.display = 'none';
-        return true;
-    }
-
     // ==================== MODAL DE NUEVA / EDITAR COLMENA ====================
     // Sugiere el siguiente código libre según el tipo: COL-001 (colmena) o NUC-001 (núcleo)
     function sugerirCodigoColmena(prefijo) {
@@ -318,26 +199,6 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         sugerirCodigoColmena('COL');
         document.getElementById('modalColmenaFecha').value = '';
         document.getElementById('modalColmenaEstado').value = 'Activa';
-
-        // Reset responsable
-        const selectResp = document.getElementById('modalColmenaRespSelect');
-        const hiddenResp = document.getElementById('modalColmenaResponsable');
-        const containerOtro = document.getElementById('containerOtroRespColmena');
-        const inputOtro = document.getElementById('modalColmenaOtroRespInput');
-        const errorResp = document.getElementById('errorNumeroRespColmena');
-
-        if (containerOtro) containerOtro.style.display = 'none';
-        if (inputOtro) {
-            inputOtro.value = '';
-            inputOtro.style.borderColor = '#cbd5e1';
-        }
-        if (errorResp) errorResp.style.display = 'none';
-
-        if (selectResp) {
-            selectResp.innerHTML = buildResponsablesOptions('Selecciona un responsable...', '');
-            selectResp.value = '';
-        }
-        if (hiddenResp) hiddenResp.value = '';
 
         const apiarioSelect = document.getElementById('modalColmenaApiario');
         if (apiarioSelect && apiarioSelect.options.length > 0) {
@@ -408,26 +269,6 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
 
         document.getElementById('modalColmenaEstado').value = item.estado;
 
-        // Asignar responsable
-        const selectResp = document.getElementById('modalColmenaRespSelect');
-        const hiddenResp = document.getElementById('modalColmenaResponsable');
-        const containerOtro = document.getElementById('containerOtroRespColmena');
-        const inputOtro = document.getElementById('modalColmenaOtroRespInput');
-        const errorResp = document.getElementById('errorNumeroRespColmena');
-
-        if (containerOtro) containerOtro.style.display = 'none';
-        if (inputOtro) {
-            inputOtro.value = '';
-            inputOtro.style.borderColor = '#cbd5e1';
-        }
-        if (errorResp) errorResp.style.display = 'none';
-
-        const respVal = item.responsable || '';
-        if (hiddenResp) hiddenResp.value = respVal;
-
-        if (selectResp) {
-            selectResp.innerHTML = buildResponsablesOptions('Selecciona un responsable...', respVal);
-        }
         
         let dateVal = item.instalacionRaw;
         if (!dateVal && item.instalacion && item.instalacion.includes('/')) {
@@ -457,85 +298,6 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         let tipoAbeja = document.getElementById('modalColmenaTipoAbeja').value;
         const rawFecha = document.getElementById('modalColmenaFecha').value;
         const estado = document.getElementById('modalColmenaEstado').value;
-
-        const selectResp = document.getElementById('modalColmenaRespSelect');
-        const inputOtroResp = document.getElementById('modalColmenaOtroRespInput');
-        const hiddenResp = document.getElementById('modalColmenaResponsable');
-        const errorResp = document.getElementById('errorNumeroRespColmena');
-
-        if (!selectResp || !selectResp.value) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Responsable requerido',
-                text: 'Debes seleccionar a SERGIO BARRERA o añadir a otro responsable para poder guardar la colmena.',
-                confirmButtonColor: '#286043'
-            });
-            if (selectResp) selectResp.focus();
-            return;
-        }
-
-        if (selectResp.value === '__otro__') {
-            const nuevo = (inputOtroResp?.value || '').trim();
-            if (!nuevo) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Nombre requerido',
-                    text: 'Debes escribir el nombre del nuevo responsable para poder guardar la colmena.',
-                    confirmButtonColor: '#286043'
-                });
-                if (inputOtroResp) inputOtroResp.focus();
-                return;
-            }
-            const confirmOk = confirmarOtroResponsableColmena();
-            if (!confirmOk) {
-                return;
-            }
-        }
-
-        let responsable = (hiddenResp && hiddenResp.value ? hiddenResp.value : (selectResp && selectResp.value !== '__otro__' ? selectResp.value : '')).trim();
-
-        if (!responsable || responsable === '__otro__') {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Responsable requerido',
-                text: 'Debes seleccionar a SERGIO BARRERA o añadir a otro responsable para poder guardar la colmena.',
-                confirmButtonColor: '#286043'
-            });
-            if (selectResp) selectResp.focus();
-            return;
-        }
-
-        // Validación estricta: NO NÚMEROS EN RESPONSABLE
-        if (/\d/.test(responsable)) {
-            if (errorResp) errorResp.style.display = 'block';
-            Swal.fire({
-                icon: 'error',
-                title: 'Responsable inválido',
-                text: 'No se permiten números en el responsable. Solo se aceptan datos reales de personas.',
-                confirmButtonColor: '#286043'
-            });
-            if (inputOtroResp) {
-                inputOtroResp.style.borderColor = '#dc2626';
-                inputOtroResp.focus();
-            }
-            return;
-        }
-
-        const regexSoloLetras = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\.\'-]+$/;
-        if (!regexSoloLetras.test(responsable) || responsable.length < 3) {
-            if (errorResp) errorResp.style.display = 'block';
-            Swal.fire({
-                icon: 'error',
-                title: 'Responsable inválido',
-                text: 'El responsable debe ser un nombre real de persona válido (solo letras, mínimo 3 caracteres).',
-                confirmButtonColor: '#286043'
-            });
-            if (inputOtroResp) {
-                inputOtroResp.style.borderColor = '#dc2626';
-                inputOtroResp.focus();
-            }
-            return;
-        }
 
         if (tipoAbeja === '__otra__') {
             const otroInput = document.getElementById('modalColmenaOtroTipoAbeja');
@@ -575,7 +337,6 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
                 code: code,
                 apiario_name: apiario,
                 tipo_abeja: tipoAbeja,
-                responsable: responsable,
                 installation_date: rawFecha,
                 last_visit_date: rawFecha,
                 status: estado,
@@ -785,8 +546,5 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
     window.toggleColmenaStatus = toggleColmenaStatus;
     window.desactivarColmena = desactivarColmena;
     window.handleTipoAbejaChange = handleTipoAbejaChange;
-    window.confirmarNuevaEspecieAbeja = confirmarNuevaEspecieAbeja;
-    window.handleColmenaRespSelect = handleColmenaRespSelect;
-    window.confirmarOtroResponsableColmena = confirmarOtroResponsableColmena;
     window.sugerirCodigoColmena = sugerirCodigoColmena;
     window.validarTextoSinNumerosColmena = validarTextoSinNumerosColmena;

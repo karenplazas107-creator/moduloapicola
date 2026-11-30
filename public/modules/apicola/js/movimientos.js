@@ -17,13 +17,18 @@
     // El traslado entre bodegas solo existe cuando hay más de una bodega
     const MOTIVOS = {
         Entrada: ['Compra'],
-        Salida: ['Dañado', 'Fecha de caducidad', 'Devolución']
+        Salida: ['Consumo', 'Dañado', 'Fecha de caducidad', 'Devolución']
     };
     if (config.variasBodegas) {
         MOTIVOS.Entrada.push('Traslado entre inventarios');
-        MOTIVOS.Salida.splice(1, 0, 'Traslado entre inventarios');
+        MOTIVOS.Salida.splice(3, 0, 'Traslado entre inventarios');
     }
     let draftProducts = []; // Lista de productos acumulados para el movimiento
+
+    // Cantidades: kg, g, litro y ml admiten decimales; el resto se cuenta en piezas enteras
+    const UNIDADES_DECIMALES = ['kg', 'g', 'litro', 'ml'];
+    const admiteDecimales = (u) => UNIDADES_DECIMALES.includes(String(u || '').toLowerCase());
+    const fmt = (v) => { const n = parseFloat(v); return isNaN(n) ? '0' : n.toLocaleString('es-CO', { maximumFractionDigits: 3 }); };
 
     document.addEventListener('DOMContentLoaded', () => {
         initResumen();
@@ -261,7 +266,7 @@
             prodId = selProducto.value;
             const opt = selProducto.options[selProducto.selectedIndex];
             nombre = opt.dataset.nombre || opt.textContent.split('(')[0].trim();
-            stockDisponible = parseInt(opt.dataset.stock) || 0;
+            stockDisponible = parseFloat(opt.dataset.stock) || 0;
             unidad = opt.dataset.unidad || 'unidad';
         }
 
@@ -275,7 +280,7 @@
             return;
         }
 
-        const cantidad = parseInt(inputCantidad.value);
+        const cantidad = parseFloat(inputCantidad.value);
         if (!cantidad || cantidad <= 0) {
             Swal.fire({
                 icon: 'warning',
@@ -287,12 +292,23 @@
             return;
         }
 
+        if (!admiteDecimales(unidad) && cantidad % 1 !== 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Cantidad inválida',
+                text: `"${nombre}" se cuenta en piezas enteras (${unidad}). Usa números sin decimales.`,
+                confirmButtonColor: '#286043'
+            });
+            inputCantidad.focus();
+            return;
+        }
+
         const bodega = getBodegaActual();
         if (tipoActual === 'Salida' && prodId && cantidad > stockDisponible) {
             Swal.fire({
                 icon: 'error',
                 title: 'Stock insuficiente',
-                text: `Solo hay ${stockDisponible} ${unidad} disponibles de "${nombre}" en ${bodega}.`,
+                text: `Solo hay ${fmt(stockDisponible)} ${unidad} disponibles de "${nombre}" en ${bodega}.`,
                 confirmButtonColor: '#286043'
             });
             return;
@@ -350,7 +366,7 @@
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td style="font-weight: 700; color: #111827;">${item.nombre}</td>
-                <td style="text-align: center; font-weight: 800; color: #111827;">${item.cantidad}</td>
+                <td style="text-align: center; font-weight: 800; color: #111827;">${fmt(item.cantidad)} <span style="font-weight:600; color:#64748b; font-size:0.78rem;">${item.unidad && item.unidad !== 'unidad' ? item.unidad : ''}</span></td>
                 <td style="text-align: center;">
                     <button type="button" class="mov-btn-trash-sm" title="Quitar este producto" onclick="window.MovimientosApp.removeDraftItem(${idx})">
                         <i class="fa-regular fa-trash-can"></i>
@@ -386,7 +402,7 @@
         const inputCantidad = document.getElementById('inputCantidad');
 
         // Sin tarjeta de resumen: el producto del formulario se agrega directamente al movimiento
-        if (selProducto && selProducto.value && inputCantidad && parseInt(inputCantidad.value) > 0) {
+        if (selProducto && selProducto.value && inputCantidad && parseFloat(inputCantidad.value) > 0) {
             agregarProductoADraft();
             if (draftProducts.length === 0) return; // la validación ya mostró el aviso
         }
@@ -563,7 +579,7 @@
                 </td>
                 <td>${h.bodega}</td>
                 <td style="text-align: center; font-weight: 700;">${total}</td>
-                <td>${h.responsable || 'Karen Plazas'}</td>
+                <td>${h.responsable || '—'}</td>
                 <td style="text-align: right;">
                     <i class="fa-solid fa-chevron-right mov-chevron-icon"></i>
                 </td>
@@ -628,11 +644,11 @@
         }
         if (elFecha) elFecha.textContent = fechaStr;
         if (elBodega) elBodega.textContent = comp.bodega;
-        if (elUsuario) elUsuario.textContent = comp.responsable || 'Karen Plazas';
-        if (elSig) elSig.textContent = comp.responsable || 'Karen Michelle Plazas Rojas';
+        if (elUsuario) elUsuario.textContent = comp.responsable || config.responsableDefault || '—';
+        if (elSig) elSig.textContent = comp.responsable || config.responsableDefault || '—';
 
-        const total = comp.total_unidades || comp.total_productos || (comp.detalles ? comp.detalles.reduce((acc, d) => acc + parseInt(d.cantidad || 0), 0) : 0);
-        if (elTotal) elTotal.textContent = total;
+        const total = comp.total_unidades || comp.total_productos || (comp.detalles ? comp.detalles.reduce((acc, d) => acc + parseFloat(d.cantidad || 0), 0) : 0);
+        if (elTotal) elTotal.textContent = fmt(total);
 
         if (tbody) {
             tbody.innerHTML = '';
@@ -647,7 +663,7 @@
                 tr.innerHTML = `
                     <td style="color: #64748b; font-weight: 700;">${idx + 1}</td>
                     <td style="font-weight: 700; color: #111827;">${det.producto_nombre}</td>
-                    <td style="font-weight: 800; color: #111827;">${det.cantidad}</td>
+                    <td style="font-weight: 800; color: #111827;">${fmt(det.cantidad)}</td>
                     <td style="color: #4b5563;">${det.observaciones || (comp.tipo + ' de bodega')}</td>
                 `;
                 tbody.appendChild(tr);
@@ -714,15 +730,15 @@
         }
         if (posFecha) posFecha.textContent = fechaStr;
         if (posBodega) posBodega.textContent = comp.bodega || 'Bodega del apiario';
-        if (posUsuario) posUsuario.textContent = comp.responsable || 'Karen Plazas';
-        if (posSig) posSig.textContent = comp.responsable || 'Karen Michelle Plazas Rojas';
+        if (posUsuario) posUsuario.textContent = comp.responsable || config.responsableDefault || '—';
+        if (posSig) posSig.textContent = comp.responsable || config.responsableDefault || '—';
 
         const detalles = comp.detalles || [];
         const totalItems = detalles.length;
-        const totalUnidades = comp.total_unidades || comp.total_productos || detalles.reduce((acc, d) => acc + parseInt(d.cantidad || 0), 0);
+        const totalUnidades = comp.total_unidades || comp.total_productos || detalles.reduce((acc, d) => acc + parseFloat(d.cantidad || 0), 0);
 
         if (posTotalItems) posTotalItems.textContent = totalItems;
-        if (posTotalUnidades) posTotalUnidades.textContent = totalUnidades;
+        if (posTotalUnidades) posTotalUnidades.textContent = fmt(totalUnidades);
 
         if (tbody) {
             tbody.innerHTML = '';
@@ -734,7 +750,7 @@
             detalles.forEach(d => {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td style="font-weight: 800; text-align: center;">${d.cantidad}</td>
+                    <td style="font-weight: 800; text-align: center;">${fmt(d.cantidad)}</td>
                     <td style="font-weight: 700; word-break: break-word;">${d.producto_nombre}</td>
                     <td style="text-align: right; font-size: 9px; color: #4b5563;">${d.observaciones || (comp.tipo + ' bodega')}</td>
                 `;

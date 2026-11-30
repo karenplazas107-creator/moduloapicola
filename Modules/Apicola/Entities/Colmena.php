@@ -59,7 +59,7 @@ class Colmena extends Model
     public function motivoNoRegistrable(): ?string
     {
         if ($this->status === 'Inactiva') {
-            return "La colmena {$this->code} está inactiva: no se pueden registrar inspecciones ni producciones.";
+            return "La colmena {$this->code} está inactiva: no se pueden registrar inspecciones, producciones ni alimentaciones.";
         }
 
         $apiario = $this->apiario;

@@ -11,7 +11,6 @@
 @endsection
 
 @section('styles')
-    <link rel="stylesheet" href="{{ asset('modules/apicola/css/aprendiz-inspeccion.css') }}">
     <style>
         .swal2-container,
         .swal2-high-priority {
@@ -40,9 +39,9 @@
         </div>
 
         <div class="ap-metric-card border-amber">
-            <div class="ap-metric-card-title">MIEL ACUMULADA</div>
-            <div class="ap-metric-card-num" id="metricMielTotal">0,0</div>
-            <div class="ap-metric-card-sub">Kilogramos en el período</div>
+            <div class="ap-metric-card-title">ÚLTIMA INSPECCIÓN</div>
+            <div class="ap-metric-card-num" id="metricUltimaVisita" style="font-size:1.6rem;">—</div>
+            <div class="ap-metric-card-sub">Fecha de la visita más reciente</div>
         </div>
 
         <div class="ap-metric-card border-red">
@@ -62,7 +61,7 @@
 
             <!-- Selector de colmena rápido -->
             <div style="display:flex; align-items:center; gap:8px;">
-                <label class="ap-field-label" style="margin-bottom:0;" for="selectChangeColmena">CAMBIAR COLMENA:</label>
+                <label class="ap-field-label" style="margin-bottom:0;" for="selectChangeColmena">Cambiar colmena:</label>
                 <select id="selectChangeColmena" class="ap-filter-select" onchange="changeActiveColmena(this.value)">
                     @if(isset($colmenas) && count($colmenas) > 0)
                         @foreach($colmenas as $colm)
@@ -108,7 +107,6 @@
                             <th>N.° REGISTRO</th>
                             <th>ESTADO</th>
                             <th>PRESENCIA DE MIEL</th>
-                            <th>MIEL (KG)</th>
                             <th>ENFERMEDADES</th>
                             <th>RESPONSABLE</th>
                             <th style="text-align: center;">ACCIONES</th>
@@ -124,24 +122,18 @@
                 <div id="visitasSummaryText">
                     0 visitas registradas
                 </div>
-                <div id="mielHarvestSummaryText" style="font-weight: 700; color: #0f172a;">
-                    Total cosechado en el período: 0,0 kg
-                </div>
             </div>
         </div>
     </div>
-
-    <!-- Toast Notification -->
-    <div class="ap-toast" id="inspeccionToast"></div>
 @endsection
 
 @section('modals')
     <!-- ==================== MODAL: REGISTRAR / EDITAR VISITA (EXACTO A LAS CAPTURAS) ==================== -->
     <div class="ap-modal-backdrop" id="modalVisitaBackdrop">
-        <div class="ap-modal-window">
-            <div class="ap-modal-body">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
-                    <h2 class="ap-modal-title" id="modalVisitaTitle" style="margin-bottom:0;">Registrar inspección</h2>
+        <div class="ap-modal-window" style="max-width: 580px;">
+            <div class="ap-modal-body" style="padding: 2rem 2.2rem 1.5rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.4rem;">
+                    <h2 class="ap-modal-title" id="modalVisitaTitle" style="font-size: 1.65rem; font-weight: 900; color: #0f172a; margin-bottom: 0;">Registrar inspección</h2>
                     <button type="button" class="ap-modal-close-btn" onclick="closeVisitaModal()" title="Cerrar">&times;</button>
                 </div>
 
@@ -149,7 +141,7 @@
                     <input type="hidden" id="modalVisitaId" value="">
 
                     <!-- Fila 1: FECHA, COLMENA, RESPONSABLE -->
-                    <div class="ap-coords-row cols-3" style="margin-bottom: 1.25rem;">
+                    <div class="ap-coords-row cols-2" style="margin-bottom: 0.6rem; gap: 10px;">
                         <div>
                             <label class="ap-field-label" for="modalVisitaFecha">FECHA</label>
                             <input type="date" id="modalVisitaFecha" class="ap-field-input" value="" required onclick="try{this.showPicker()}catch(e){}" style="cursor: pointer;">
@@ -158,43 +150,91 @@
                             <label class="ap-field-label" for="modalVisitaColmena">COLMENA</label>
                             <input type="text" id="modalVisitaColmena" class="ap-field-input" placeholder="Ej: COL-001" value="{{ $selectedColmena ?? '' }}" required>
                         </div>
+                    </div>
+
+                    <!-- Sección: Información de la colmena -->
+                    <div class="ap-form-section-title">INFORMACIÓN DE LA COLMENA</div>
+
+                    <div class="ap-coords-row cols-2" style="gap: 10px; margin-bottom: 1rem;">
                         <div>
-                            <label class="ap-field-label" for="modalVisitaResponsable">RESPONSABLE</label>
-                            <input type="text" id="modalVisitaResponsable" class="ap-field-input" value="{{ $aprendizNombre ?? (Auth::user()?->full_name ?? (Auth::user()?->nickname ?? 'Aprendiz')) }}" readonly style="background-color: #f8fafc; cursor: not-allowed; font-weight: 700; color: #047857;" title="Asignado automáticamente al aprendiz que realiza el registro" required>
+                            <label class="ap-field-label" for="modalVisitaEstadoGeneral">ESTADO GENERAL</label>
+                            <select id="modalVisitaEstadoGeneral" class="insp-select" onchange="pintarSelectEstado(this)">
+                                <option value="Bueno">Bueno</option>
+                                <option value="Regular">Regular</option>
+                                <option value="Malo">Malo</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="ap-field-label" for="modalVisitaPresenciaMiel">PRESENCIA DE MIEL</label>
+                            <select id="modalVisitaPresenciaMiel" class="insp-select" onchange="pintarSelectEstado(this)">
+                                <option value="Bueno">Bueno</option>
+                                <option value="Regular">Regular</option>
+                                <option value="Malo">Malo</option>
+                            </select>
                         </div>
                     </div>
 
-                    <!-- Sección: Estado de la Colmena -->
-                    <div class="ap-form-section-title">ESTADO DE LA COLMENA</div>
-                    
-                    <div class="ap-form-field">
-                        <label class="ap-field-label">ESTADO GENERAL</label>
-                        <div class="ap-status-pill-group">
-                            <button type="button" class="ap-status-pill-btn selected-bueno" id="btnEstGenBueno" onclick="setEstadoGeneral('Bueno')">Bueno</button>
-                            <button type="button" class="ap-status-pill-btn" id="btnEstGenRegular" onclick="setEstadoGeneral('Regular')">Regular</button>
-                            <button type="button" class="ap-status-pill-btn" id="btnEstGenMalo" onclick="setEstadoGeneral('Malo')">Malo</button>
+                    <!-- Sección: Detalle (cada parte se llena en su propia ventana) -->
+                    <div class="ap-form-section-title">DETALLE DE LA INSPECCIÓN</div>
+                    <p class="ap-field-hint" style="margin: -4px 0 0.7rem;">Cada parte se llena en su propia ventana. Todo se guarda junto al pulsar "Guardar visita".</p>
+
+                    <div class="insp-resumen-list">
+                        <div class="insp-resumen-card" id="cardResumenReina">
+                            <div class="insp-resumen-icon"><i class="fas fa-crown"></i></div>
+                            <div class="insp-resumen-body"><strong>Reina</strong><span id="resumenReina">Sin registrar</span></div>
+                            <button type="button" class="insp-resumen-btn" onclick="abrirPanelInspeccion('panelReina')"><i class="fas fa-plus"></i> Registrar</button>
                         </div>
-                        <input type="hidden" id="modalVisitaEstadoGeneral" value="Bueno">
-                    </div>
-
-                    <div class="ap-form-field">
-                        <label class="ap-field-label">PRESENCIA DE MIEL</label>
-                        <div class="ap-status-pill-group">
-                            <button type="button" class="ap-status-pill-btn selected-bueno" id="btnPresMielBueno" onclick="setPresenciaMiel('Bueno')">Bueno</button>
-                            <button type="button" class="ap-status-pill-btn" id="btnPresMielRegular" onclick="setPresenciaMiel('Regular')">Regular</button>
-                            <button type="button" class="ap-status-pill-btn" id="btnPresMielMalo" onclick="setPresenciaMiel('Malo')">Malo</button>
+                        <div class="insp-resumen-card" id="cardResumenEnfermedades">
+                            <div class="insp-resumen-icon"><i class="fas fa-virus"></i></div>
+                            <div class="insp-resumen-body"><strong>Enfermedades detectadas</strong><span id="resumenEnfermedades">Ninguna detectada</span></div>
+                            <button type="button" class="insp-resumen-btn" onclick="abrirPanelInspeccion('panelEnfermedades')"><i class="fas fa-plus"></i> Registrar</button>
                         </div>
-                        <input type="hidden" id="modalVisitaPresenciaMiel" value="Bueno">
+                        <div class="insp-resumen-card" id="cardResumenLabores">
+                            <div class="insp-resumen-icon"><i class="fas fa-screwdriver-wrench"></i></div>
+                            <div class="insp-resumen-body"><strong>Labores realizadas</strong><span id="resumenLabores">Ninguna registrada</span></div>
+                            <button type="button" class="insp-resumen-btn" onclick="abrirPanelInspeccion('panelLabores')"><i class="fas fa-plus"></i> Registrar</button>
+                        </div>
                     </div>
 
-                    <div class="ap-form-field">
-                        <label class="ap-field-label" for="modalVisitaMielKg">MIEL COSECHADA (KG)</label>
-                        <input type="number" step="0.1" min="0" id="modalVisitaMielKg" class="ap-field-input" placeholder="0.0" value="" required>
-                        <p class="ap-field-hint">Deje 0 si en esta visita no se cosechó miel.</p>
+
+                    <!-- Sección: Observaciones -->
+                    <div class="ap-form-field" style="margin-top: 1.2rem;">
+                        <label class="ap-field-label" for="modalVisitaObservaciones">OBSERVACIONES</label>
+                        <textarea id="modalVisitaObservaciones" class="ap-field-input" rows="3" placeholder="Detalles de la inspección..."></textarea>
                     </div>
 
+                    <!-- Footer: Cancelar y Guardar visita -->
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 1.5rem;">
+                        <button type="button" class="ap-btn-modal-cancel" onclick="closeVisitaModal()">Cancelar</button>
+                        <button type="submit" class="ap-btn-modal-save" id="btnSaveVisita">Guardar visita</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .insp-resumen-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1.1rem; }
+        .insp-resumen-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #ffffff; }
+        .insp-resumen-card.is-filled { border-color: #10b981; background: #f0fdf4; }
+        .insp-resumen-icon { width: 36px; height: 36px; border-radius: 10px; background: #ecfdf5; color: #047857; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .insp-resumen-body { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+        .insp-resumen-body strong { font-size: 0.86rem; color: #0f172a; }
+        .insp-resumen-body span { font-size: 0.80rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .insp-resumen-card.is-filled .insp-resumen-body span { color: #047857; font-weight: 600; }
+        .insp-resumen-btn { background: #ffffff; color: #047857; border: 1.5px solid #10b981; border-radius: 9px; padding: 7px 14px; font-size: 0.8rem; font-weight: 800; cursor: pointer; white-space: nowrap; }
+        .insp-resumen-btn:hover { background: #047857; color: #ffffff; }
+        .insp-select { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; color: #0f172a; background: #ffffff; font-weight: 700; }
+    </style>
+    <!-- ==================== PANEL: REINA ==================== -->
+    <div class="ap-modal-backdrop insp-panel" id="panelReina" style="z-index: 2100;">
+        <div class="ap-modal-window" style="max-width: 540px;">
+            <div class="ap-modal-body" style="padding: 1.6rem 2rem 1.3rem; max-height: 90vh; overflow-y: auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.1rem;">
+                    <h2 class="ap-modal-title" style="font-size: 1.4rem; font-weight: 900; color: #0f172a; margin-bottom: 0;"><i class="fas fa-crown" style="color:#047857; font-size:1.1rem;"></i> Reina</h2>
+                    <button type="button" class="ap-modal-close-btn" onclick="cerrarPanelInspeccion('panelReina')" title="Cerrar">&times;</button>
+                </div>
                     <!-- Sección: Reina -->
-                    <div class="ap-form-section-title">REINA</div>
 
                     <div class="ap-checkbox-card-group" style="margin-bottom: 1rem;">
                         <label class="ap-checkbox-card" id="lblSeVioReina">
@@ -232,11 +272,22 @@
                         </div>
                     </div>
 
+
+                <div style="display:flex; justify-content:flex-end; margin-top: 1rem;">
+                    <button type="button" class="ap-btn-modal-save" onclick="cerrarPanelInspeccion('panelReina')">Listo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ==================== PANEL: ENFERMEDADES DETECTADAS ==================== -->
+    <div class="ap-modal-backdrop insp-panel" id="panelEnfermedades" style="z-index: 2100;">
+        <div class="ap-modal-window" style="max-width: 540px;">
+            <div class="ap-modal-body" style="padding: 1.6rem 2rem 1.3rem; max-height: 90vh; overflow-y: auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.1rem;">
+                    <h2 class="ap-modal-title" style="font-size: 1.4rem; font-weight: 900; color: #0f172a; margin-bottom: 0;"><i class="fas fa-virus" style="color:#047857; font-size:1.1rem;"></i> Enfermedades detectadas</h2>
+                    <button type="button" class="ap-modal-close-btn" onclick="cerrarPanelInspeccion('panelEnfermedades')" title="Cerrar">&times;</button>
+                </div>
                     <!-- Sección: Enfermedades Detectadas -->
-                    <div class="ap-form-section-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span>ENFERMEDADES DETECTADAS</span>
-                        <span style="font-size: 0.72rem; color: #64748b; font-weight: normal; text-transform: none;">Marque las detectadas durante la visita</span>
-                    </div>
 
                     <div class="ap-checkbox-card-group" id="containerEnfermedades" style="margin-bottom: 0.5rem;">
                         @if(isset($enfermedadesDisponibles) && count($enfermedadesDisponibles) > 0)
@@ -254,22 +305,31 @@
                         @endif
                     </div>
 
-                    <p class="ap-field-hint" style="margin-bottom: 1.25rem;">Marque solo si detectó alguna patología en la colmena. Para agregar más opciones use el botón superior "Enfermedades".</p>
+                    <button type="button" class="insp-resumen-btn" onclick="openEnfermedadesModal()" style="margin-bottom: 0.9rem;"><i class="fas fa-plus"></i> Registrar una enfermedad nueva</button>
 
+                    <p class="ap-field-hint" style="margin-bottom: 1.25rem;">Marque solo si detectó alguna patología en la colmena. Si no está en la lista, pulse "Registrar una enfermedad nueva".</p>
+
+
+                <div style="display:flex; justify-content:flex-end; margin-top: 1rem;">
+                    <button type="button" class="ap-btn-modal-save" onclick="cerrarPanelInspeccion('panelEnfermedades')">Listo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ==================== PANEL: LABORES REALIZADAS ==================== -->
+    <div class="ap-modal-backdrop insp-panel" id="panelLabores" style="z-index: 2100;">
+        <div class="ap-modal-window" style="max-width: 540px;">
+            <div class="ap-modal-body" style="padding: 1.6rem 2rem 1.3rem; max-height: 90vh; overflow-y: auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.1rem;">
+                    <h2 class="ap-modal-title" style="font-size: 1.4rem; font-weight: 900; color: #0f172a; margin-bottom: 0;"><i class="fas fa-screwdriver-wrench" style="color:#047857; font-size:1.1rem;"></i> Labores realizadas</h2>
+                    <button type="button" class="ap-modal-close-btn" onclick="cerrarPanelInspeccion('panelLabores')" title="Cerrar">&times;</button>
+                </div>
                     <!-- Sección: Labores Realizadas -->
-                    <div class="ap-form-section-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span>LABORES REALIZADAS</span>
-                        <span style="font-size: 0.72rem; color: #64748b; font-weight: normal; text-transform: none;">Marque las realizadas o registre otra</span>
-                    </div>
 
                     <div class="ap-checkbox-card-group" id="containerLabores" style="margin-bottom: 0.5rem;">
                         <label class="ap-checkbox-card" id="lblLabCera">
                             <input type="checkbox" name="labores" value="Aplicación de cera" onchange="toggleCheckboxCard(this, 'lblLabCera')">
                             <span>Aplicación de cera</span>
-                        </label>
-                        <label class="ap-checkbox-card" id="lblLabAlimentacion">
-                            <input type="checkbox" name="labores" value="Alimentación" onchange="toggleCheckboxCard(this, 'lblLabAlimentacion')">
-                            <span>Alimentación</span>
                         </label>
                         <label class="ap-checkbox-card" id="lblLabCuadros">
                             <input type="checkbox" name="labores" value="Cambio de cuadros" onchange="toggleCheckboxCard(this, 'lblLabCuadros')">
@@ -284,9 +344,17 @@
                             <span>Limpieza</span>
                         </label>
 
+                        @foreach(($laboresPersonalizadas ?? []) as $labCustom)
+                            @php $labId = 'lblLabC_' . $loop->index; @endphp
+                            <label class="ap-checkbox-card" id="{{ $labId }}">
+                                <input type="checkbox" name="labores" value="{{ $labCustom }}" onchange="toggleCheckboxCard(this, '{{ $labId }}')">
+                                <span>{{ $labCustom }}</span>
+                            </label>
+                        @endforeach
+
                         <!-- Botón para registrar otra labor (Idéntico a Enfermedades) -->
                         <label class="ap-checkbox-card" id="lblLabOtra" onclick="toggleSeccionNuevaLabor(event)" style="border-style: dashed; border-color: #059669; color: #047857; font-weight: 700; cursor: pointer;">
-                            <span>➕ Otra / Registrar...</span>
+                            <span>➕ Registrar</span>
                         </label>
                     </div>
 
@@ -309,28 +377,10 @@
                         </span>
                     </div>
 
-                    <p class="ap-field-hint" style="margin-bottom: 1.25rem;">Marque las labores ejecutadas o registre una nueva si fue diferente.</p>
-
-                    <div class="ap-form-field">
-                        <label class="ap-field-label" for="modalVisitaAlimentacion">ALIMENTACIÓN SUMINISTRADA</label>
-                        <input type="text" id="modalVisitaAlimentacion" class="ap-field-input" value="" placeholder="Jarabe, torta proteica, etc." oninput="validarTextoSinNumerosVisita(this, 'errorAlimentacionAprendiz')">
-                        <span id="errorAlimentacionAprendiz" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;">
-                            <i class="fas fa-circle-exclamation"></i> Alimentación inválida: no se permiten números, solo letras.
-                        </span>
-                    </div>
-
-                    <!-- Sección: Observaciones -->
-                    <div class="ap-form-field" style="margin-top: 1.2rem;">
-                        <label class="ap-field-label" for="modalVisitaObservaciones">OBSERVACIONES</label>
-                        <textarea id="modalVisitaObservaciones" class="ap-field-input" rows="3" placeholder="Detalles de la inspección..."></textarea>
-                    </div>
-
-                    <!-- Footer: Cancelar y Guardar visita -->
-                    <div class="ap-modal-footer">
-                        <button type="button" class="ap-btn-modal-cancel" onclick="closeVisitaModal()">Cancelar</button>
-                        <button type="submit" class="ap-btn-modal-save" id="btnSaveVisita">Guardar visita</button>
-                    </div>
-                </form>
+                    <p class="ap-field-hint" style="margin-bottom: 1.25rem;">Marque las labores ejecutadas o registre una nueva si fue diferente. La comida que se les da a las colmenas se registra en Colmenas &gt; Alimentación.</p>
+                <div style="display:flex; justify-content:flex-end; margin-top: 1rem;">
+                    <button type="button" class="ap-btn-modal-save" onclick="cerrarPanelInspeccion('panelLabores')">Listo</button>
+                </div>
             </div>
         </div>
     </div>
@@ -366,10 +416,6 @@
                         </div>
                     </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
-                        <div>
-                            <span class="ap-field-label">MIEL COSECHADA</span>
-                            <strong id="detailVisitaMielKg" style="font-size:1.1rem; color:#059669;">0 kg</strong>
-                        </div>
                         <div>
                             <span class="ap-field-label">RESPONSABLE</span>
                             <span id="detailVisitaResp" style="font-size:0.85rem; color:#334155; font-weight:600;">-</span>
@@ -407,7 +453,7 @@
     </div>
 
     <!-- ==================== MODAL: GESTIÓN DE ENFERMEDADES ==================== -->
-    <div class="ap-modal-backdrop" id="modalEnfermedadesBackdrop">
+    <div class="ap-modal-backdrop" id="modalEnfermedadesBackdrop" style="z-index: 2200;">
         <div class="ap-modal-window" style="max-width: 560px;">
             <div class="ap-modal-header" style="background: linear-gradient(135deg, #064e3b 0%, #047857 100%); color: #ffffff; padding: 18px 24px; border-radius: 16px 16px 0 0; display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 12px;">

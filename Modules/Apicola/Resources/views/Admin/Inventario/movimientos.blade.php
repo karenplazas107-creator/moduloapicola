@@ -143,8 +143,9 @@
                             <input type="number" 
                                    id="inputCantidad" 
                                    class="mov-input-ctrl" 
-                                   min="1" 
-                                   placeholder="Ingresa la cantidad">
+                                   min="0.001" 
+                                   step="any" 
+                                   placeholder="Ingresa la cantidad (decimales solo en kg, g, litro y ml)">
                         </div>
 
                         <!-- Fila 4: Observaciones (opcional) -->
@@ -215,7 +216,7 @@
                                     </td>
                                     <td>{{ $h->bodega }}</td>
                                     <td style="text-align: center; font-weight: 700;">{{ $h->total_unidades ?: ($h->total_productos ?: 0) }}</td>
-                                    <td>{{ $h->responsable ?: 'Karen Plazas' }}</td>
+                                    <td>{{ $h->responsable ?: '—' }}</td>
                                     <td style="text-align: right;">
                                         <i class="fa-solid fa-chevron-right mov-chevron-icon"></i>
                                     </td>
@@ -270,7 +271,7 @@
                             Bodega: <strong id="invBodegaText">{{ $comprobanteActual ? $comprobanteActual->bodega : 'Bodega Central' }}</strong>
                         </div>
                         <div class="mov-invoice-meta-item">
-                            Usuario: <strong id="invUsuarioText">{{ $comprobanteActual ? ($comprobanteActual->responsable ?: 'Karen Plazas') : $responsable }}</strong>
+                            Usuario: <strong id="invUsuarioText">{{ $comprobanteActual ? ($comprobanteActual->responsable ?: '—') : $responsable }}</strong>
                         </div>
                     </div>
 
@@ -402,7 +403,7 @@
                         </div>
                         <div class="pos-meta-row">
                             <span class="pos-meta-lbl">RESPONSABLE:</span>
-                            <span class="pos-meta-val" id="posUsuario">Karen Plazas</span>
+                            <span class="pos-meta-val" id="posUsuario">{{ $responsable }}</span>
                         </div>
                     </div>
 
@@ -441,7 +442,7 @@
                     <!-- Firma del Responsable -->
                     <div class="pos-ticket-signature">
                         <div class="pos-sig-line"></div>
-                        <div class="pos-sig-name" id="posSigName">Karen Michelle Plazas Rojas</div>
+                        <div class="pos-sig-name" id="posSigName">{{ $responsable }}</div>
                         <div class="pos-sig-title">RESPONSABLE DE BODEGA</div>
                         <div class="pos-sig-entity">SENA - REGIONAL HUILA</div>
                     </div>

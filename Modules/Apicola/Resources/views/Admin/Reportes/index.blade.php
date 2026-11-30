@@ -62,6 +62,28 @@
                             </div>
                         </div>
 
+                        <!-- Opción: Traslados de colmenas -->
+                        <div class="rep-type-card {{ $tipoReporte === 'traslados' ? 'active' : '' }}" onclick="seleccionarTipoReporte('traslados', this)">
+                            <div class="rep-type-icon">
+                                <i class="fas fa-right-left"></i>
+                            </div>
+                            <div class="rep-type-body">
+                                <span class="rep-type-name">Traslados de colmenas</span>
+                                <span class="rep-type-desc">Colmenas que pasaron de un apiario a otro y por qué.</span>
+                            </div>
+                        </div>
+
+                        <!-- Opción: Alimentación -->
+                        <div class="rep-type-card {{ $tipoReporte === 'alimentacion' ? 'active' : '' }}" onclick="seleccionarTipoReporte('alimentacion', this)">
+                            <div class="rep-type-icon">
+                                <i class="fas fa-bowl-food"></i>
+                            </div>
+                            <div class="rep-type-body">
+                                <span class="rep-type-name">Alimentación</span>
+                                <span class="rep-type-desc">Qué y cuánto se le dio a cada colmena.</span>
+                            </div>
+                        </div>
+
                         <!-- Opción 2: Estado de colmenas -->
                         <div class="rep-type-card {{ $tipoReporte === 'colmenas' ? 'active' : '' }}" onclick="seleccionarTipoReporte('colmenas', this)">
                             <div class="rep-type-icon">

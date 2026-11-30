@@ -174,27 +174,28 @@
                         </select>
                     </div>
 
-                    <!-- 2.1 NUEVO ELEMENTO (Aparece sólo si selecciona '+ Registrar uno nuevo...') (Imagen 4) -->
+                    <!-- 2.1 NUEVO ELEMENTO (Aparece sólo si selecciona '+ Registrar uno nuevo...') -->
                     <div id="seccionRegistrarNuevo" style="display: none; margin-bottom: 1.25rem;">
-                        <div class="modal-grid-2">
-                            <div>
-                                <label class="ap-label-text" for="inputNombreNuevo">NOMBRE DEL ELEMENTO</label>
-                                <input type="text" id="inputNombreNuevo" class="ap-form-control" placeholder="Ej: Traje apícola" oninput="validarTextoSinNumerosInventario(this, 'errorNombreElemento')">
-                                <span id="errorNombreElemento" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Nombre inválido: no se permiten números, solo letras.</span>
-                            </div>
-                            <div>
-                                <label class="ap-label-text" for="selectUnidadMedida">UNIDAD DE MEDIDA</label>
-                                <select id="selectUnidadMedida" class="ap-form-control">
-                                    <option value="unidad">Unidad</option>
-                                    <option value="kg">kg</option>
-                                    <option value="litro">Litro</option>
-                                    <option value="par">Par</option>
-                                    <option value="caja">Caja</option>
-                                    <option value="frasco">Frasco</option>
-                                    <option value="rollo">Rollo</option>
-                                </select>
-                            </div>
-                        </div>
+                        <label class="ap-label-text" for="inputNombreNuevo">NOMBRE DEL ELEMENTO</label>
+                        <input type="text" id="inputNombreNuevo" class="ap-form-control" placeholder="Ej: Traje apícola" oninput="validarTextoSinNumerosInventario(this, 'errorNombreElemento')">
+                        <span id="errorNombreElemento" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Nombre inválido: no se permiten números, solo letras.</span>
+                    </div>
+
+                    <!-- 2.2 UNIDAD DE MEDIDA: cómo se cuenta el elemento (piezas, kilos, litros...) -->
+                    <div class="ap-field-group">
+                        <label class="ap-label-text" for="selectUnidadMedida">UNIDAD DE MEDIDA</label>
+                        <select id="selectUnidadMedida" class="ap-form-control" onchange="actualizarCamposCantidad()">
+                            <option value="unidad">Unidad</option>
+                            <option value="kg">kg (kilogramos)</option>
+                            <option value="g">g (gramos)</option>
+                            <option value="litro">Litro</option>
+                            <option value="ml">ml (mililitros)</option>
+                            <option value="par">Par</option>
+                            <option value="caja">Caja</option>
+                            <option value="frasco">Frasco</option>
+                            <option value="rollo">Rollo</option>
+                        </select>
+                        <p class="ap-field-note" id="notaUnidadMedida">Con kg, g, litro o ml puedes gastar una parte (por ejemplo 0,5 kg de azúcar).</p>
                     </div>
 
                     <!-- 3. BODEGA (Dropdown con opción '+ Registrar nueva bodega...') -->
@@ -221,12 +222,12 @@
                     <!-- 4. CANTIDAD INICIAL Y STOCK MÍNIMO (2 Columnas) -->
                     <div class="modal-grid-2 ap-field-group">
                         <div>
-                            <label class="ap-label-text" for="inputCantidadInicial">CANTIDAD INICIAL</label>
-                            <input type="number" id="inputCantidadInicial" class="ap-form-control" min="1" value="1" required>
+                            <label class="ap-label-text" for="inputCantidadInicial">CANTIDAD INICIAL <span id="lblUnidadCantidad" style="text-transform:none; font-weight:600; color:#64748b;"></span></label>
+                            <input type="number" id="inputCantidadInicial" class="ap-form-control" min="0.001" step="any" value="1" required>
                         </div>
                         <div>
                             <label class="ap-label-text" for="inputStockMinimo">STOCK MÍNIMO</label>
-                            <input type="number" id="inputStockMinimo" class="ap-form-control" min="0" value="5" required>
+                            <input type="number" id="inputStockMinimo" class="ap-form-control" min="0" step="any" value="5" required>
                         </div>
                     </div>
 
@@ -292,11 +293,13 @@
                             <label class="ap-label-text" for="editSelectUnidadMedida">UNIDAD DE MEDIDA</label>
                             <select id="editSelectUnidadMedida" class="ap-form-control">
                                 <option value="unidad">Unidad</option>
+                                <option value="kg">kg (kilogramos)</option>
+                                <option value="g">g (gramos)</option>
+                                <option value="litro">Litro</option>
+                                <option value="ml">ml (mililitros)</option>
+                                <option value="par">Par</option>
                                 <option value="caja">Caja</option>
                                 <option value="frasco">Frasco</option>
-                                <option value="kg">kg</option>
-                                <option value="litro">Litro</option>
-                                <option value="par">Par</option>
                                 <option value="rollo">Rollo</option>
                             </select>
                         </div>
@@ -306,11 +309,11 @@
                     <div class="modal-grid-2 ap-field-group">
                         <div>
                             <label class="ap-label-text" for="editCantidad">CANTIDAD DISPONIBLE</label>
-                            <input type="number" id="editCantidad" class="ap-form-control" min="0" required>
+                            <input type="number" id="editCantidad" class="ap-form-control" min="0" step="any" required>
                         </div>
                         <div>
                             <label class="ap-label-text" for="editStockMinimo">STOCK MÍNIMO</label>
-                            <input type="number" id="editStockMinimo" class="ap-form-control" min="0" required>
+                            <input type="number" id="editStockMinimo" class="ap-form-control" min="0" step="any" required>
                         </div>
                     </div>
 
@@ -382,7 +385,7 @@
                     <div class="modal-grid-2 ap-field-group">
                         <div>
                             <label class="ap-label-text" for="movCantidad">CANTIDAD</label>
-                            <input type="number" id="movCantidad" class="ap-form-control" min="1" value="1" required>
+                            <input type="number" id="movCantidad" class="ap-form-control" min="0.001" step="any" value="1" required>
                         </div>
                         <div>
                             <label class="ap-label-text" for="movFecha">FECHA</label>
@@ -394,12 +397,6 @@
                     <div class="ap-field-group">
                         <label class="ap-label-text" for="movMotivo">MOTIVO / CONCEPTO</label>
                         <input type="text" id="movMotivo" class="ap-form-control" placeholder="Ej: Abastecimiento, práctica pedagógica, reposición" required>
-                    </div>
-
-                    <!-- Responsable -->
-                    <div class="ap-field-group">
-                        <label class="ap-label-text" for="movResponsable">RESPONSABLE</label>
-                        <input type="text" id="movResponsable" class="ap-form-control" value="{{ Auth::user()?->full_name ?? 'Usuario del sistema' }}" required>
                     </div>
 
                     <div class="ap-modal-actions">
@@ -470,6 +467,7 @@
     window.InventarioConfig = {
         inventarioData: @json($items),
         elementosPorTipo: @json($elementosPorTipo ?? []),
+        elementos: @json($elementosUnicos ?? []),
         variasBodegas: @json(count($bodegas) > 1),
         storeUrl: "{{ route('apicola.admin.inventario.store') }}",
         baseUrl: "{{ url('apicola/inventario') }}",

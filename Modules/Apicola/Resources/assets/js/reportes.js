@@ -3,6 +3,12 @@
         return String(valor ?? '-').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    // 2 -> "2", 1.5 -> "1,5", 0.333 -> "0,333"
+    function fmtN(valor) {
+        const n = parseFloat(valor);
+        return isNaN(n) ? '0' : n.toLocaleString('es-CO', { maximumFractionDigits: 3 });
+    }
+
     // Datos en memoria iniciales
     let currentTipo = window.ReportesConfig?.tipoReporte || "apiarios";
     let currentData = window.ReportesConfig?.previewData || [];
@@ -64,6 +70,58 @@
                         <td class="rep-wrap">${item.reina || '-'}</td>
                         <td class="rep-wrap">${item.enfermedades ? item.enfermedades : '<span style="color:#64748b;">Ninguna</span>'}</td>
                         <td class="rep-wrap">${item.responsable || '-'}</td>
+                    </tr>
+                `;
+            }
+        },
+        traslados: {
+            titulo: 'Traslados de colmenas',
+            desc: 'Una fila por colmena trasladada entre apiarios, con el apiario de origen y destino, el motivo y quién lo hizo.',
+            labelApiario: 'APIARIO (ORIGEN O DESTINO)',
+            labelEstado: 'SENTIDO DEL TRASLADO',
+            opcionesEstado: [
+                { val: 'all', txt: 'Salidas y llegadas' },
+                { val: 'salida', txt: 'Salieron del apiario' },
+                { val: 'llegada', txt: 'Llegaron al apiario' }
+            ],
+            columnas: ['Fecha', 'N.° registro', 'Colmena', 'Origen', 'Destino', 'Motivo', 'Responsable'],
+            headersTh: ['Fecha', 'N.° registro', 'Colmena', 'Origen', 'Destino', 'Motivo', 'Responsable'],
+            renderRow: function(item) {
+                return `
+                    <tr>
+                        <td style="white-space: nowrap; font-weight: 600; color: #0f172a;">${esc(item.fecha)}</td>
+                        <td style="white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.82rem;">${esc(item.registro)}</td>
+                        <td style="white-space: nowrap;"><span class="rep-colmena-badge">${esc(item.colmena)}</span></td>
+                        <td class="rep-wrap">${esc(item.origen)}</td>
+                        <td class="rep-wrap" style="font-weight: 600; color: #0f172a;">${esc(item.destino)}</td>
+                        <td class="rep-wrap">${esc(item.motivo)}</td>
+                        <td class="rep-wrap">${esc(item.responsable)}</td>
+                    </tr>
+                `;
+            }
+        },
+        alimentacion: {
+            titulo: 'Alimentación',
+            desc: 'Una fila por colmena alimentada: qué alimento recibió, cuánto, de dónde salió y quién lo entregó.',
+            labelApiario: 'APIARIO',
+            labelEstado: 'ORIGEN DEL ALIMENTO',
+            opcionesEstado: [
+                { val: 'all', txt: 'Todos los orígenes' },
+                { val: 'inventario', txt: 'Del inventario' },
+                { val: 'fuera', txt: 'Fuera de inventario' }
+            ],
+            columnas: ['Fecha', 'N.° registro', 'Colmena', 'Alimento', 'Cantidad', 'Origen', 'Responsable'],
+            headersTh: ['Fecha', 'N.° registro', 'Colmena', 'Alimento', 'Cantidad', 'Origen', 'Responsable'],
+            renderRow: function(item) {
+                return `
+                    <tr>
+                        <td style="white-space: nowrap; font-weight: 600; color: #0f172a;">${esc(item.fecha)}</td>
+                        <td style="white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.82rem;">${esc(item.registro)}</td>
+                        <td style="white-space: nowrap;"><span class="rep-colmena-badge">${esc(item.colmena)}</span></td>
+                        <td class="rep-wrap" style="font-weight: 600; color: #0f172a;">${esc(item.alimento)}</td>
+                        <td style="white-space: nowrap; font-weight: 800; color: #d97706;">${fmtN(item.cantidad)} ${esc(item.unidad)}</td>
+                        <td style="white-space: nowrap;"><span class="rep-status-badge ${item.origen === 'Inventario' ? 'activa' : 'revision'}">${esc(item.origen)}</span></td>
+                        <td class="rep-wrap">${esc(item.responsable)}</td>
                     </tr>
                 `;
             }
@@ -407,6 +465,8 @@
         if (tipo === 'colmenas') tituloRep = 'Censo y Estado Sanitario de Colmenas';
         if (tipo === 'inventario') tituloRep = 'Inventario de Insumos, EPP y Material Apícola';
         if (tipo === 'bajas') tituloRep = 'Historial de Bajas';
+        if (tipo === 'alimentacion') tituloRep = 'Reporte de Alimentación de Colmenas';
+        if (tipo === 'traslados') tituloRep = 'Traslados de Colmenas entre Apiarios';
 
         let totalMiel = 0;
         let totalVisitas = 0;
@@ -488,6 +548,60 @@
                         </tr>
                     `;
                 }).join('');
+            }
+        } else if (tipo === 'traslados') {
+            theadHtml = `
+                <tr>
+                    <th style="width: 10%; text-align: center;">Fecha</th>
+                    <th style="width: 11%; text-align: center;">N.° Registro</th>
+                    <th style="width: 9%; text-align: center;">Colmena</th>
+                    <th style="width: 17%; text-align: left;">Origen</th>
+                    <th style="width: 17%; text-align: left;">Destino</th>
+                    <th style="width: 22%; text-align: left;">Motivo</th>
+                    <th style="width: 14%; text-align: left;">Responsable</th>
+                </tr>
+            `;
+            if (currentData.length === 0) {
+                tbodyHtml = `<tr><td colspan="7" style="text-align:center; padding:1.5rem; color:#94a3b8;">No se encontraron traslados para los criterios seleccionados.</td></tr>`;
+            } else {
+                tbodyHtml = currentData.map(r => `
+                    <tr>
+                        <td style="text-align: center;">${esc(r.fecha)}</td>
+                        <td style="text-align: center;">${esc(r.registro)}</td>
+                        <td style="text-align: center;"><span class="badge-colmena-print">${esc(r.colmena)}</span></td>
+                        <td style="text-align: left;">${esc(r.origen)}</td>
+                        <td style="text-align: left;"><strong>${esc(r.destino)}</strong></td>
+                        <td style="text-align: left;">${esc(r.motivo)}</td>
+                        <td style="text-align: left;">${esc(r.responsable)}</td>
+                    </tr>
+                `).join('');
+            }
+        } else if (tipo === 'alimentacion') {
+            theadHtml = `
+                <tr>
+                    <th style="width: 11%; text-align: center;">Fecha</th>
+                    <th style="width: 12%; text-align: center;">N.° Registro</th>
+                    <th style="width: 10%; text-align: center;">Colmena</th>
+                    <th style="width: 23%; text-align: left;">Alimento</th>
+                    <th style="width: 14%; text-align: right;">Cantidad</th>
+                    <th style="width: 14%; text-align: center;">Origen</th>
+                    <th style="width: 16%; text-align: left;">Responsable</th>
+                </tr>
+            `;
+            if (currentData.length === 0) {
+                tbodyHtml = `<tr><td colspan="7" style="text-align:center; padding:1.5rem; color:#94a3b8;">No se encontraron alimentaciones para los criterios seleccionados.</td></tr>`;
+            } else {
+                tbodyHtml = currentData.map(r => `
+                    <tr>
+                        <td style="text-align: center;">${esc(r.fecha)}</td>
+                        <td style="text-align: center;">${esc(r.registro)}</td>
+                        <td style="text-align: center;"><span class="badge-colmena-print">${esc(r.colmena)}</span></td>
+                        <td style="text-align: left;"><strong>${esc(r.alimento)}</strong></td>
+                        <td style="text-align: right;"><strong>${fmtN(r.cantidad)} ${esc(r.unidad)}</strong></td>
+                        <td style="text-align: center;">${esc(r.origen)}</td>
+                        <td style="text-align: left;">${esc(r.responsable)}</td>
+                    </tr>
+                `).join('');
             }
         } else if (tipo === 'colmenas') {
             theadHtml = `
@@ -629,6 +743,36 @@
                 <div class="kpi-mini-card">
                     <span class="kpi-mini-label">Eliminaciones</span>
                     <span class="kpi-mini-value">${currentData.filter(r => r.accion === 'Eliminación').length}</span>
+                </div>
+            `;
+        } else if (tipo === 'traslados') {
+            kpisHtml = `
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Traslados</span>
+                    <span class="kpi-mini-value green">${new Set(currentData.map(r => r.registro)).size}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Colmenas Trasladadas</span>
+                    <span class="kpi-mini-value amber">${new Set(currentData.map(r => r.colmena)).size}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Apiarios Involucrados</span>
+                    <span class="kpi-mini-value">${new Set(currentData.flatMap(r => [r.origen, r.destino]).filter(x => x && x !== '—')).size}</span>
+                </div>
+            `;
+        } else if (tipo === 'alimentacion') {
+            kpisHtml = `
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Alimentaciones</span>
+                    <span class="kpi-mini-value green">${new Set(currentData.map(r => r.registro)).size}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Colmenas Alimentadas</span>
+                    <span class="kpi-mini-value amber">${new Set(currentData.map(r => r.colmena)).size}</span>
+                </div>
+                <div class="kpi-mini-card">
+                    <span class="kpi-mini-label">Alimentos Distintos</span>
+                    <span class="kpi-mini-value">${new Set(currentData.map(r => r.alimento)).size}</span>
                 </div>
             `;
         } else if (tipo === 'colmenas') {

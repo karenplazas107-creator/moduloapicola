@@ -5,31 +5,6 @@ let colmenasList = window.AprendizColmenasConfig?.colmenasList || [];
         updateColmenasMetrics();
     });
 
-    function showToast(message) {
-        const toast = document.getElementById('apToast');
-        const toastText = document.getElementById('apToastText');
-        if (toast && toastText) {
-            toastText.textContent = message;
-            toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 3500);
-            return;
-        }
-        let fb = document.getElementById('apFallbackToast');
-        if (!fb) {
-            fb = document.createElement('div');
-            fb.id = 'apFallbackToast';
-            fb.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#064e3b;color:#ffffff;padding:12px 20px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.2);z-index:99999;font-weight:600;font-size:0.9rem;display:flex;align-items:center;gap:10px;transition:all 0.3s ease;';
-            document.body.appendChild(fb);
-        }
-        fb.innerHTML = '<i class="fas fa-check-circle" style="color:#34d399;"></i> ' + message;
-        fb.style.opacity = '1';
-        fb.style.transform = 'translateY(0)';
-        setTimeout(() => {
-            fb.style.opacity = '0';
-            fb.style.transform = 'translateY(10px)';
-        }, 3500);
-    }
-
     function updateColmenasMetrics() {
         const total = colmenasList.length;
         const activas = colmenasList.filter(c => c.estado === 'Activa').length;
@@ -83,14 +58,12 @@ let colmenasList = window.AprendizColmenasConfig?.colmenasList || [];
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>
-                    <span class="ap-code-badge">${item.code}</span>
-                </td>
+                <td style="font-weight: 800; color: #0f172a;">${item.code}</td>
                 <td style="color: #334155;">${item.apiario}</td>
                 <td style="color: #1e293b; font-weight: 500;">${item.tipoAbeja || 'Apis mellifera'}</td>
-                <td style="color: #475569;">${item.responsable}</td>
-                <td style="color: #64748b; font-size: 0.82rem;">${item.instalacion}</td>
-                <td style="color: #64748b; font-size: 0.82rem;">${item.ultimaVisita}</td>
+                <td style="color: #334155;">${item.responsable}</td>
+                <td style="color: #64748b;">${item.instalacion}</td>
+                <td style="color: #64748b;">${item.ultimaVisita || '-'}</td>
                 <td>
                     <span class="ap-status-badge ${statusClass}">
                         ${item.estado}

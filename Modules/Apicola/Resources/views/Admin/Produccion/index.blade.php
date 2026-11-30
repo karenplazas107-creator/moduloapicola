@@ -11,9 +11,6 @@
 @endsection
 
 @section('styles')
-@if($esAprendiz ?? false)
-    <link rel="stylesheet" href="{{ asset('modules/apicola/css/aprendiz-inspeccion.css') }}">
-@endif
 <style>
     .swal2-container { z-index: 999999 !important; }
     .prod-related-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1rem 1.25rem; margin-top: 1.25rem; }
@@ -122,7 +119,7 @@
             </div>
         </div>
 
-        <!-- Gráfica: miel por mes (producción + miel cosechada en inspecciones) -->
+        <!-- Gráfica: miel por mes -->
         <div class="prod-related-card" id="cardGraficaMiel" style="margin-top: 1.25rem;">
             <div class="prod-related-title">
                 <span><i class="fas fa-chart-column" style="color:#047857;"></i> Miel por mes</span>
@@ -174,24 +171,6 @@
                     <div class="ap-form-field" style="margin-bottom: 0.9rem;">
                         <label class="ap-field-label" for="modalProduccionMiel">MIEL COSECHADA (KG)</label>
                         <input type="number" id="modalProduccionMiel" class="ap-field-input" min="0.1" step="0.1" placeholder="Ej: 4.5" required>
-                    </div>
-
-                    <div class="ap-form-field" id="bloqueResponsableProduccion" style="margin-bottom: 0.9rem;">
-                        <label class="ap-field-label" for="modalProduccionRespSelect">RESPONSABLE</label>
-                        <select id="modalProduccionRespSelect" class="ap-field-input" onchange="handleProduccionRespSelect(this.value)" required style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; color: #0f172a; background: #ffffff;">
-                        </select>
-
-                        <div id="containerOtroRespProduccion" style="display: none; margin-top: 8px; background: #f0fdf4; padding: 10px; border-radius: 10px; border: 1px solid #bbf7d0;">
-                            <label style="display: block; font-size: 0.72rem; font-weight: 700; color: #166534; margin-bottom: 4px; text-transform: uppercase;">Nombre del nuevo responsable:</label>
-                            <div style="display: flex; gap: 6px;">
-                                <input type="text" id="modalProduccionOtroRespInput" class="ap-field-input" placeholder="Escribe el nombre del nuevo responsable..." style="flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.85rem; color: #0f172a; background: #ffffff;" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarOtroResponsableProduccion();}">
-                                <button type="button" onclick="confirmarOtroResponsableProduccion()" style="background: #047857; color: #ffffff; border: none; padding: 7px 12px; border-radius: 8px; font-size: 0.80rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                                    <i class="fas fa-plus"></i> Usar este
-                                </button>
-                            </div>
-                            <span style="display: block; font-size: 0.70rem; color: #15803d; margin-top: 4px;">Solo nombres de personas (sin números).</span>
-                        </div>
-                        <input type="hidden" id="modalProduccionResponsable" value="">
                     </div>
 
                     <div class="ap-form-field" style="margin-bottom: 1.25rem;">
@@ -260,14 +239,10 @@
         selected: @json($selected),
         produccionesList: @json($produccionesInit),
         inspeccionesResumen: @json($inspeccionesResumen),
-        responsables: @json($responsablesSugeridos ?? []),
-        responsablesUrl: "{{ route('apicola.admin.responsables.store') }}",
         storeUrl: "{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.producciones.store' : 'apicola.admin.producciones.store') }}",
         baseUrl: "{{ url(($esAprendiz ?? false) ? 'apicola/aprendiz/producciones' : 'apicola/producciones') }}",
         inspeccionesBaseUrl: "{{ url(($esAprendiz ?? false) ? 'apicola/aprendiz/colmenas' : 'apicola/colmenas') }}",
-        mielInspeccionesMensual: @json($mielInspeccionesMensual ?? []),
         soloRegistro: @json($esAprendiz ?? false),
-        responsableFijo: @json(($esAprendiz ?? false) && auth()->check() ? (auth()->user()->person ? trim(auth()->user()->person->first_name . ' ' . auth()->user()->person->first_last_name) : auth()->user()->nickname) : ''),
         csrfToken: "{{ csrf_token() }}"
     };
 </script>
