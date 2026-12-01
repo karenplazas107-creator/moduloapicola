@@ -18,9 +18,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Modules\Apicola\Entities\MotivoBaja;
+use Modules\Apicola\Entities\UsuarioInactivo;
 
 class UserController extends Controller
 {
+    private const ROLES = ['apicola.admin', 'apicola.aprendiz'];
+
     /**
      * Muestra la lista de usuarios del módulo Apícola.
      */
@@ -29,70 +33,49 @@ class UserController extends Controller
         // Asegurar que existan los roles básicos de Apícola
         $this->ensureApicolaRolesExist();
 
-        // Query base para usuarios vinculados al módulo Apícola
-        $query = User::withTrashed()
-            ->with(['person.apprentices.course.program', 'roles'])
-            ->whereHas('roles', function ($q) {
-                $q->whereIn('slug', ['apicola.admin', 'apicola.aprendiz']);
-            });
+        // Usuarios del módulo: los que tienen un rol de Apícola y los que fueron desactivados aquí
+        $inactivos = UsuarioInactivo::pluck('role_slug', 'user_id');
+        $delModulo = fn () => User::withTrashed()->where(function ($q) use ($inactivos) {
+            $q->whereHas('roles', fn ($r) => $r->whereIn('slug', self::ROLES))
+              ->orWhereIn('id', $inactivos->keys());
+        });
+
+        $todos = $delModulo()->with(['person.apprentices.course.program', 'roles'])->orderBy('id', 'desc')->get()
+            ->map(fn (User $u) => $this->marcarAcceso($u, $inactivos));
+
+        // Cálculo de métricas
+        $metrics = [
+            'total' => $todos->count(),
+            'admins' => $todos->where('rol_apicola', 'apicola.admin')->count(),
+            'aprendices' => $todos->where('rol_apicola', 'apicola.aprendiz')->count(),
+            'activos' => $todos->where('activo_apicola', true)->count(),
+        ];
+
+        $users = $todos;
 
         // Filtro por texto (Nombre, Apellido, Documento, Nickname, Correo)
         if ($request->filled('search')) {
-            $search = trim($request->get('search'));
-            $query->where(function ($q) use ($search) {
-                $q->where('nickname', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhereHas('person', function ($qp) use ($search) {
-                      $qp->where('first_name', 'like', "%{$search}%")
-                         ->orWhere('first_last_name', 'like', "%{$search}%")
-                         ->orWhere('second_last_name', 'like', "%{$search}%")
-                         ->orWhere('document_number', 'like', "%{$search}%");
-                  });
-            });
+            $search = mb_strtolower(trim($request->get('search')));
+            $users = $users->filter(fn (User $u) => str_contains(mb_strtolower(implode(' ', array_filter([
+                $u->nickname, $u->email, $u->person?->first_name, $u->person?->first_last_name,
+                $u->person?->second_last_name, $u->person?->document_number,
+            ]))), $search));
         }
 
         // Filtro por rol
         if ($request->filled('role') && $request->role !== 'all') {
-            $roleSlug = $request->role;
-            $query->whereHas('roles', function ($q) use ($roleSlug) {
-                $q->where('slug', $roleSlug);
-            });
+            $users = $users->where('rol_apicola', $request->role);
         }
 
         // Filtro por estado
         if ($request->filled('estado') && $request->estado !== 'all') {
-            if ($request->estado === 'activo') {
-                $query->whereNull('deleted_at');
-            } elseif ($request->estado === 'inactivo') {
-                $query->whereNotNull('deleted_at');
-            }
+            $users = $users->where('activo_apicola', $request->estado === 'activo');
         }
 
-        $users = $query->orderBy('id', 'desc')->get();
-
-        // Cálculo de métricas
-        $baseCountQuery = User::withTrashed()->whereHas('roles', function ($q) {
-            $q->whereIn('slug', ['apicola.admin', 'apicola.aprendiz']);
-        });
-
-        $totalUsuarios = (clone $baseCountQuery)->count();
-        $totalAdmins = (clone $baseCountQuery)->whereHas('roles', function ($q) {
-            $q->where('slug', 'apicola.admin');
-        })->count();
-        $totalAprendices = (clone $baseCountQuery)->whereHas('roles', function ($q) {
-            $q->where('slug', 'apicola.aprendiz');
-        })->count();
-        $totalActivos = (clone $baseCountQuery)->whereNull('deleted_at')->count();
-
-        $metrics = [
-            'total' => $totalUsuarios,
-            'admins' => $totalAdmins,
-            'aprendices' => $totalAprendices,
-            'activos' => $totalActivos,
-        ];
+        $users = $users->values();
 
         // Roles disponibles para asignación
-        $rolesDisponibles = Role::whereIn('slug', ['apicola.admin', 'apicola.aprendiz'])->get();
+        $rolesDisponibles = Role::whereIn('slug', self::ROLES)->get();
 
         // Cursos activos para autocompletado de Ficha y Programa
         $activeCourses = Course::with('program')
@@ -195,17 +178,21 @@ class UserController extends Controller
             }
         }
 
-        $rules = [
-            'first_name' => 'required|string|max:60',
-            'last_name' => 'required|string|max:120',
+        $rules = array_merge([
+            'first_name' => ['required', 'string', 'max:60', 'not_regex:/\d/'],
+            'last_name' => ['required', 'string', 'max:120', 'not_regex:/\d/'],
             'document_number' => 'required|numeric',
-            'ficha' => 'nullable|string|max:50',
-            'programa' => 'nullable|string|max:200',
             'role_slug' => 'nullable|in:apicola.admin,apicola.aprendiz',
-        ];
+        ], $this->reglasFormacion($request));
 
         $messages = [
             'first_name.required' => 'El nombre es obligatorio.',
+            'first_name.not_regex' => 'El nombre no puede contener números.',
+            'last_name.not_regex' => 'Los apellidos no pueden contener números.',
+            'programa.not_regex' => 'El programa no puede contener números.',
+            'ficha.regex' => 'La ficha solo admite números.',
+            'ficha.required' => 'La ficha es obligatoria para un aprendiz.',
+            'programa.required' => 'El programa es obligatorio para un aprendiz.',
             'last_name.required' => 'Los apellidos son obligatorios.',
             'document_number.required' => 'El número de documento es obligatorio.',
             'document_number.numeric' => 'El número de documento debe ser numérico.',
@@ -235,6 +222,10 @@ class UserController extends Controller
                 'message' => $validator->errors()->first(),
                 'errors' => $validator->errors()
             ], 422);
+        }
+
+        if ($sinPrograma = $this->fichaSinPrograma($request)) {
+            return response()->json(['success' => false, 'message' => $sinPrograma], 422);
         }
 
         try {
@@ -327,6 +318,7 @@ class UserController extends Controller
             $role = Role::where('slug', $roleSlug)->first();
             if ($role) {
                 $user->roles()->syncWithoutDetaching([$role->id]);
+                UsuarioInactivo::where('user_id', $user->id)->delete();
             }
 
             // 4. Asignar Ficha y Programa si se especificaron
@@ -335,7 +327,7 @@ class UserController extends Controller
                 $course = Course::where('code', (int) $cleanCode)->first();
 
                 if (!$course) {
-                    $programName = $request->filled('programa') ? mb_strtoupper(trim($request->programa)) : 'PROGRAMA FORMACIÓN SENA';
+                    $programName = mb_strtoupper(trim($request->programa));
                     $program = Program::where('name', $programName)->first();
 
                     if (!$program) {
@@ -424,9 +416,7 @@ class UserController extends Controller
     {
         $user = User::withTrashed()->with(['person', 'roles'])->findOrFail($id);
 
-        $apicolaRole = $user->roles->first(function ($r) {
-            return in_array($r->slug, ['apicola.admin', 'apicola.aprendiz']);
-        });
+        $this->marcarAcceso($user, UsuarioInactivo::pluck('role_slug', 'user_id'));
 
         // Buscar aprendiz vinculado a la persona
         $apprentice = null;
@@ -448,8 +438,8 @@ class UserController extends Controller
                 'id' => $user->id,
                 'nickname' => $user->nickname,
                 'email' => $user->email,
-                'is_active' => !$user->trashed(),
-                'role_slug' => $apicolaRole ? $apicolaRole->slug : 'apicola.aprendiz',
+                'is_active' => $user->activo_apicola,
+                'role_slug' => $user->rol_apicola ?: 'apicola.aprendiz',
                 'first_name' => $user->person?->first_name ?? '',
                 'last_name' => $lastName,
                 'document_number' => $user->person?->document_number ?? '',
@@ -477,24 +467,34 @@ class UserController extends Controller
     {
         $user = User::withTrashed()->findOrFail($id);
 
-        $rules = [
-            'first_name' => 'required|string|max:60',
-            'last_name' => 'required|string|max:120',
+        $rules = array_merge([
+            'first_name' => ['required', 'string', 'max:60', 'not_regex:/\d/'],
+            'last_name' => ['required', 'string', 'max:120', 'not_regex:/\d/'],
             'document_number' => 'nullable|numeric',
             'email' => 'required|email|max:100|unique:users,email,' . $user->id,
             'password' => 'nullable|string|min:6',
             'role_slug' => 'nullable|in:apicola.admin,apicola.aprendiz',
-            'ficha' => 'nullable|string|max:50',
-            'programa' => 'nullable|string|max:200',
-        ];
+        ], $this->reglasFormacion($request));
 
-        $validator = Validator::make($request->all(), $rules);
+        $validator = Validator::make($request->all(), $rules, [
+            'first_name.not_regex' => 'El nombre no puede contener números.',
+            'last_name.not_regex' => 'Los apellidos no pueden contener números.',
+            'programa.not_regex' => 'El programa no puede contener números.',
+            'ficha.regex' => 'La ficha solo admite números.',
+            'ficha.required' => 'La ficha es obligatoria para un aprendiz.',
+            'programa.required' => 'El programa es obligatorio para un aprendiz.',
+        ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
+                'message' => $validator->errors()->first(),
                 'errors' => $validator->errors()
             ], 422);
+        }
+
+        if ($sinPrograma = $this->fichaSinPrograma($request)) {
+            return response()->json(['success' => false, 'message' => $sinPrograma], 422);
         }
 
         try {
@@ -533,7 +533,11 @@ class UserController extends Controller
             $allApicolaRoles = Role::whereIn('slug', ['apicola.admin', 'apicola.aprendiz'])->pluck('id')->toArray();
             $newRole = Role::where('slug', $roleSlug)->first();
 
-            if ($newRole) {
+            $desactivado = UsuarioInactivo::where('user_id', $user->id)->first();
+            if ($newRole && $desactivado && !$user->roles()->whereIn('slug', self::ROLES)->exists()) {
+                // Editar un usuario desactivado no le devuelve el acceso: solo cambia el rol que tendrá
+                $desactivado->update(['role_slug' => $newRole->slug]);
+            } elseif ($newRole) {
                 $user->roles()->detach($allApicolaRoles);
                 $user->roles()->attach($newRole->id);
             }
@@ -544,7 +548,7 @@ class UserController extends Controller
                 $course = Course::where('code', (int) $cleanCode)->first();
 
                 if (!$course) {
-                    $programName = $request->filled('programa') ? mb_strtoupper(trim($request->programa)) : 'PROGRAMA FORMACIÓN SENA';
+                    $programName = mb_strtoupper(trim($request->programa));
                     $program = Program::where('name', $programName)->first();
 
                     if (!$program) {
@@ -623,11 +627,12 @@ class UserController extends Controller
     }
 
     /**
-     * Alterna el estado activo / inactivo de un usuario (SoftDeletes).
+     * Da o quita el acceso al módulo Apícola. La cuenta de SICA no se toca: solo se retira (o se
+     * devuelve) el rol de Apícola. Para desactivar es obligatorio indicar el motivo.
      */
-    public function toggleStatus($id)
+    public function toggleStatus(Request $request, $id)
     {
-        $user = User::withTrashed()->findOrFail($id);
+        $user = User::withTrashed()->with(['roles', 'person'])->findOrFail($id);
 
         if (auth()->check() && auth()->id() === $user->id) {
             return response()->json([
@@ -636,14 +641,41 @@ class UserController extends Controller
             ], 403);
         }
 
-        if ($user->trashed()) {
-            $user->restore();
-            $nuevoEstado = 'Activo';
-            $message = "El usuario '{$user->nickname}' ha sido activado correctamente.";
-        } else {
-            $user->delete();
+        $nombre = trim(($user->person->first_name ?? '') . ' ' . ($user->person->first_last_name ?? '')) ?: $user->nickname;
+        $actuales = $user->roles->whereIn('slug', self::ROLES);
+
+        if (!$user->trashed() && $actuales->isNotEmpty()) {
+            $motivo = MotivoBaja::exigir($request);
+
+            DB::transaction(function () use ($user, $actuales, $nombre, $motivo) {
+                UsuarioInactivo::updateOrCreate(['user_id' => $user->id], [
+                    'role_slug' => $actuales->contains('slug', 'apicola.admin') ? 'apicola.admin' : 'apicola.aprendiz',
+                    'desactivado_por' => auth()->id(),
+                ]);
+                $user->roles()->detach($actuales->pluck('id')->all());
+                MotivoBaja::registrar('usuario', $user->id, $nombre, 'desactivar', $motivo);
+            });
+
             $nuevoEstado = 'Inactivo';
-            $message = "El usuario '{$user->nickname}' ha sido desactivado.";
+            $message = "{$nombre} ya no tiene acceso a Apícola. Su cuenta de SICA no cambió.";
+        } else {
+            $guardado = UsuarioInactivo::where('user_id', $user->id)->first();
+
+            DB::transaction(function () use ($user, $guardado) {
+                // Cuentas que una versión anterior dio de baja completa
+                if ($user->trashed()) {
+                    $user->restore();
+                }
+                if ($guardado) {
+                    if ($rol = Role::where('slug', $guardado->role_slug)->first()) {
+                        $user->roles()->syncWithoutDetaching([$rol->id]);
+                    }
+                    $guardado->delete();
+                }
+            });
+
+            $nuevoEstado = 'Activo';
+            $message = "{$nombre} vuelve a tener acceso a Apícola.";
         }
 
         return response()->json([
@@ -651,6 +683,39 @@ class UserController extends Controller
             'nuevo_estado' => $nuevoEstado,
             'message' => $message
         ]);
+    }
+
+    /** Anota en el usuario su rol de Apícola (el actual o el que tenía) y si tiene acceso. */
+    private function marcarAcceso(User $user, $inactivos): User
+    {
+        $actual = $user->roles->contains('slug', 'apicola.admin') ? 'apicola.admin'
+            : ($user->roles->contains('slug', 'apicola.aprendiz') ? 'apicola.aprendiz' : null);
+
+        $user->setAttribute('rol_apicola', $actual ?: ($inactivos[$user->id] ?? null));
+        $user->setAttribute('activo_apicola', $actual !== null && !$user->trashed());
+
+        return $user;
+    }
+
+    /** La ficha y el programa son obligatorios cuando el rol es Aprendiz. */
+    private function reglasFormacion(Request $request): array
+    {
+        $obligatorio = ($request->input('role_slug') ?: 'apicola.aprendiz') === 'apicola.aprendiz' ? 'required' : 'nullable';
+
+        return [
+            'ficha' => [$obligatorio, 'regex:/^\d{1,15}$/'],
+            'programa' => [$obligatorio, 'string', 'max:200', 'not_regex:/\d/'],
+        ];
+    }
+
+    /** Una ficha que no existe todavía necesita el nombre de su programa. */
+    private function fichaSinPrograma(Request $request): ?string
+    {
+        $codigo = preg_replace('/[^0-9]/', '', (string) $request->input('ficha'));
+
+        return $codigo !== '' && !$request->filled('programa') && !Course::where('code', (int) $codigo)->exists()
+            ? 'Escribe el programa de la ficha ' . $codigo . ' (todavía no está registrada).'
+            : null;
     }
 
     /**

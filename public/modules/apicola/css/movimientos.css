@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MÓDULO DE MOVIMIENTO DE INVENTARIO - SENA APÍCOLA
+   MÓDULO DE MOVIMIENTO DE INVENTARIO - Unidad Apícola
    Diseño de 2 Columnas con Formulario, Resumen, Historial y Factura
    ========================================================================== */
 
@@ -14,69 +14,6 @@
     --mov-text-muted: #4b5563;
     --mov-text-light: #64748b;
     --mov-bg-page: #f8fafc;
-}
-
-/* Cabecera superior con marca SENA y Eslogan */
-.mov-top-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 0 20px 0;
-    flex-wrap: wrap;
-    gap: 15px;
-}
-
-.mov-top-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.mov-top-logo {
-    width: 44px;
-    height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.mov-top-logo img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-}
-
-.mov-top-brand-title {
-    font-size: 1.25rem;
-    font-weight: 800;
-    color: #111827;
-    line-height: 1.2;
-}
-
-.mov-top-brand-sub {
-    font-size: 0.82rem;
-    color: #64748b;
-    font-weight: 600;
-}
-
-/* Píldora de eslogan */
-.mov-slogan-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    background: #ecfdf5;
-    border: 1.5px solid #a7f3d0;
-    color: #065f46;
-    border-radius: 50px;
-    padding: 6px 18px;
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-
-.mov-slogan-pill img {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
 }
 
 /* ==========================================================================

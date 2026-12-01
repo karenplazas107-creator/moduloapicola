@@ -620,6 +620,7 @@ let apiariosList = window.ApiariosConfig?.apiariosList || [];
         if (id) {
             const previo = apiariosList.find(a => a.id == id);
             if (previo && previo.estado === 'Activo' && estado === 'Inactivo') {
+                if (tieneColmenasEnUso(previo)) return;
                 motivo = await pedirMotivoBaja({
                     titulo: '¿Desactivar apiario?',
                     texto: `Vas a desactivar el apiario <b>${String(nombre).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</b>.`,
@@ -692,11 +693,19 @@ let apiariosList = window.ApiariosConfig?.apiariosList || [];
             renderApiarioMarkersGeneral();
         } catch (error) {
             console.error('Error al guardar apiario:', error);
-            alert('Error al guardar en la base de datos: ' + error.message);
+            apAviso('Error al guardar en la base de datos: ' + error.message);
         } finally {
             btnSave.disabled = false;
             btnSave.innerHTML = originalText;
         }
+    }
+
+    // Un apiario no se desactiva mientras tenga colmenas en uso (el servidor lo comprueba también)
+    function tieneColmenasEnUso(apiario) {
+        const enUso = (apiario.colmenasLista || []).filter(c => c.estado !== 'Inactiva').map(c => c.code);
+        if (!enUso.length) return false;
+        apAviso(`El apiario "${apiario.nombre}" tiene colmenas en uso (${enUso.join(', ')}). Trasládalas o desactívalas antes de desactivarlo.`, 'warning', 'No se puede desactivar');
+        return true;
     }
 
     async function toggleApiarioStatus(id) {
@@ -706,6 +715,7 @@ let apiariosList = window.ApiariosConfig?.apiariosList || [];
         // Para desactivar un apiario hay que indicar el motivo
         let motivo = null;
         if (apiario.estado === 'Activo') {
+            if (tieneColmenasEnUso(apiario)) return;
             motivo = await pedirMotivoBaja({
                 titulo: '¿Desactivar apiario?',
                 texto: `Vas a desactivar el apiario <b>${String(apiario.nombre).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</b>.`,
@@ -739,7 +749,7 @@ let apiariosList = window.ApiariosConfig?.apiariosList || [];
             renderApiarioMarkersGeneral();
         } catch (error) {
             console.error('Error al cambiar estado:', error);
-            alert('Error al cambiar el estado: ' + error.message);
+            apAviso('Error al cambiar el estado: ' + error.message);
         }
     }
 
@@ -751,7 +761,6 @@ let apiariosList = window.ApiariosConfig?.apiariosList || [];
         document.getElementById('detailModalResp').textContent = apiario.responsable;
         document.getElementById('detailModalColmenas').textContent = apiario.colmenas + ' colmenas';
         document.getElementById('detailModalCoords').textContent = `${apiario.lat.toFixed(4)}, ${apiario.lng.toFixed(4)}`;
-        document.getElementById('detailModalNotas').textContent = apiario.notas || 'Sin observaciones registradas.';
 
         const estadoBadge = document.getElementById('detailModalEstado');
         estadoBadge.textContent = apiario.estado;

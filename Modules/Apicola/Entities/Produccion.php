@@ -15,6 +15,7 @@ class Produccion extends Model
     protected $fillable = [
         'numero_registro',
         'colmena_id',
+        'apiario_id',
         'fecha',
         'miel_kg',
         'responsable',

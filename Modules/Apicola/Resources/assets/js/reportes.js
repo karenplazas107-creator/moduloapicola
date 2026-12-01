@@ -14,6 +14,17 @@
     let currentData = window.ReportesConfig?.previewData || [];
     const ultimosReportesData = window.ReportesConfig?.ultimosReportes || [];
 
+    // Reportes que muestran cómo está todo hoy: las fechas no les aplican
+    const SIN_PERIODO = ['colmenas', 'inventario'];
+
+    function marcarFechas(tipo) {
+        const grupo = document.getElementById('groupFechas');
+        const aplica = !SIN_PERIODO.includes(tipo);
+        grupo.style.opacity = aplica ? '1' : '0.45';
+        grupo.title = aplica ? '' : 'Este reporte muestra el estado actual: no se filtra por fechas.';
+        grupo.querySelectorAll('input').forEach(i => { i.disabled = !aplica; });
+    }
+
     // Definición de metadatos por tipo de reporte
     const configReportes = {
         miel: {
@@ -38,7 +49,7 @@
                         <td style="white-space: nowrap;"><span class="rep-colmena-badge">${item.colmena || '-'}</span></td>
                         <td style="white-space: nowrap;">${item.ultima_visita || '-'}</td>
                         <td style="white-space: nowrap;"><strong style="font-weight: 700;">${item.visitas || 1}</strong> <span style="color:#64748b; font-size:0.75rem;">cosechas</span></td>
-                        <td style="font-weight: 800; color: #d97706; white-space: nowrap;">${parseFloat(item.miel_kg || 0).toFixed(2)} kg</td>
+                        <td style="font-weight: 800; color: #d97706; white-space: nowrap;">${parseFloat(item.miel_kg || 0).toFixed(2).replace('.', ',')} kg</td>
                         <td style="white-space: nowrap;">${item.responsable || '-'}</td>
                         <td style="white-space: nowrap;"><span class="rep-status-badge ${statusClass}">${item.estado || 'Activa'}</span></td>
                     </tr>
@@ -102,16 +113,12 @@
         },
         alimentacion: {
             titulo: 'Alimentación',
-            desc: 'Una fila por colmena alimentada: qué alimento recibió, cuánto, de dónde salió y quién lo entregó.',
+            desc: 'Una fila por colmena alimentada: qué alimento recibió, cuánto y quién lo entregó.',
             labelApiario: 'APIARIO',
-            labelEstado: 'ORIGEN DEL ALIMENTO',
-            opcionesEstado: [
-                { val: 'all', txt: 'Todos los orígenes' },
-                { val: 'inventario', txt: 'Del inventario' },
-                { val: 'fuera', txt: 'Fuera de inventario' }
-            ],
-            columnas: ['Fecha', 'N.° registro', 'Colmena', 'Alimento', 'Cantidad', 'Origen', 'Responsable'],
-            headersTh: ['Fecha', 'N.° registro', 'Colmena', 'Alimento', 'Cantidad', 'Origen', 'Responsable'],
+            labelEstado: 'ALIMENTO',
+            opcionesEstado: [{ val: 'all', txt: 'Todos los alimentos' }].concat((window.ReportesConfig?.alimentos || []).map(a => ({ val: a, txt: a }))),
+            columnas: ['Fecha', 'N.° registro', 'Colmena', 'Alimento', 'Cantidad', 'Responsable'],
+            headersTh: ['Fecha', 'N.° registro', 'Colmena', 'Alimento', 'Cantidad', 'Responsable'],
             renderRow: function(item) {
                 return `
                     <tr>
@@ -120,7 +127,6 @@
                         <td style="white-space: nowrap;"><span class="rep-colmena-badge">${esc(item.colmena)}</span></td>
                         <td class="rep-wrap" style="font-weight: 600; color: #0f172a;">${esc(item.alimento)}</td>
                         <td style="white-space: nowrap; font-weight: 800; color: #d97706;">${fmtN(item.cantidad)} ${esc(item.unidad)}</td>
-                        <td style="white-space: nowrap;"><span class="rep-status-badge ${item.origen === 'Inventario' ? 'activa' : 'revision'}">${esc(item.origen)}</span></td>
                         <td class="rep-wrap">${esc(item.responsable)}</td>
                     </tr>
                 `;
@@ -130,7 +136,7 @@
             titulo: 'Estado de colmenas',
             desc: 'Estado, especie, apiario, última visita y responsable de cada colmena registrada.',
             labelApiario: 'APIARIO',
-            labelEstado: 'ESTADO SANITARIO',
+            labelEstado: 'ESTADO DE LA COLMENA',
             opcionesEstado: [
                 { val: 'all', txt: 'Todos los estados' },
                 { val: 'Activa', txt: 'Activa' },
@@ -187,7 +193,7 @@
         },
         inventario: {
             titulo: 'Inventario',
-            desc: 'Existencias, control de stock mínimo, herramientas, EPP y material biológico del apiario.',
+            desc: 'Existencias actuales y stock mínimo de cada elemento (herramientas, insumos y alimentos).',
             labelApiario: 'BODEGA / UBICACIÓN',
             labelEstado: 'ESTADO DEL ÍTEM',
             opcionesApiario: function() {
@@ -204,7 +210,7 @@
             renderRow: function(item) {
                 const statusLower = (item.estado || '').toLowerCase();
                 const statusClass = statusLower.includes('inact') ? 'inactivo' : 'activo';
-                const bajoStock = item.cantidad <= item.stock_minimo;
+                const bajoStock = item.estado !== 'Inactivo' && item.cantidad <= item.stock_minimo;
                 return `
                     <tr>
                         <td style="white-space: nowrap;"><span class="rep-colmena-badge">${item.codigo || '-'}</span></td>
@@ -212,11 +218,11 @@
                         <td style="white-space: nowrap;"><span style="font-size: 0.76rem; background: #f1f5f9; padding: 2px 7px; border-radius: 4px; font-weight:600; color:#475569;">${item.categoria || '-'}</span></td>
                         <td style="white-space: nowrap;">${item.bodega || '-'}</td>
                         <td style="white-space: nowrap;">
-                            <strong style="color: ${bajoStock ? '#dc2626' : '#0f172a'}; font-size: 0.95rem;">${item.cantidad}</strong>
+                            <strong style="color: ${bajoStock ? '#dc2626' : '#0f172a'}; font-size: 0.95rem;">${fmtN(item.cantidad)}</strong>
                             <small style="color: #64748b;"> ${item.unidad || 'U'}</small>
                             ${bajoStock ? '<span style="color:#dc2626; font-size:0.68rem; font-weight:700; margin-left:4px;">⚠️ Bajo</span>' : ''}
                         </td>
-                        <td style="color: #64748b; white-space: nowrap;">${item.stock_minimo}</td>
+                        <td style="color: #64748b; white-space: nowrap;">${fmtN(item.stock_minimo)}</td>
                         <td style="white-space: nowrap;"><span class="rep-status-badge ${statusClass}">${item.estado || 'Activo'}</span></td>
                         <td style="white-space: nowrap;">${item.responsable || '-'}</td>
                     </tr>
@@ -228,6 +234,7 @@
     // Al cargar la página, dibujar tabla inicial
     document.addEventListener('DOMContentLoaded', function() {
         renderTabla(currentTipo, currentData);
+        marcarFechas(currentTipo);
 
         // Si la página abre con un tipo distinto al de la vista inicial, el panel debe coincidir
         const confInicial = configReportes[currentTipo];
@@ -254,7 +261,7 @@
         } else {
             selApiario.innerHTML = opcionesApiarioOriginal;
         }
-        selEstado.innerHTML = conf.opcionesEstado.map(o => `<option value="${o.val}">${o.txt}</option>`).join('');
+        selEstado.innerHTML = conf.opcionesEstado.map(o => `<option value="${esc(o.val)}">${esc(o.txt)}</option>`).join('');
 
         if (conservarSeleccion) {
             selApiario.value = previoApiario;
@@ -262,6 +269,10 @@
         }
         if (!selApiario.value) selApiario.value = 'all';
         if (!selEstado.value) selEstado.value = 'all';
+    }
+
+    function textoRegistros(n) {
+        return `${n} ${n === 1 ? 'registro' : 'registros'}`;
     }
 
     // Cambiar tipo de reporte (Miel, Colmenas, Inventario)
@@ -281,13 +292,7 @@
         document.getElementById('labelApiarioFiltro').textContent = conf.labelApiario;
         document.getElementById('labelEstadoFiltro').textContent = conf.labelEstado;
 
-        // Mostrar / ocultar fechas si es inventario
-        const groupFechas = document.getElementById('groupFechas');
-        if (tipo === 'inventario') {
-            groupFechas.style.opacity = '0.45';
-        } else {
-            groupFechas.style.opacity = '1';
-        }
+        marcarFechas(tipo);
 
         // Actualizar chips de columnas
         const chipsContainer = document.getElementById('chipsColumnas');
@@ -309,7 +314,7 @@
         const reportes = ultimosReportesData[tipo] || [];
         
         if (reportes.length === 0) {
-            listContainer.innerHTML = `<div style="padding: 1rem 0; color: #94a3b8; font-size: 0.85rem;">No hay reportes recientes registrados para esta sección.</div>`;
+            listContainer.innerHTML = `<div style="padding: 1rem 0; color: #94a3b8; font-size: 0.85rem;">No hay descargas disponibles para esta sección.</div>`;
             return;
         }
 
@@ -320,9 +325,7 @@
                     <div class="rep-history-item-meta">
                         <span class="rep-history-badge ${rep.formato.toLowerCase()}">${rep.formato}</span>
                         <span>·</span>
-                        <span>${rep.registros} registros</span>
-                        <span>·</span>
-                        <span>${rep.autor}</span>
+                        <span class="rep-registros-rapidos">${textoRegistros(currentData.length)}</span>
                     </div>
                 </div>
                 <div>
@@ -369,6 +372,7 @@
             if (response.success) {
                 currentData = response.data;
                 renderTabla(currentTipo, currentData);
+                actualizarTarjetas(response.metrics);
             }
         })
         .catch(err => {
@@ -378,6 +382,16 @@
         });
     }
 
+    // Cifras de arriba según las fechas elegidas
+    function actualizarTarjetas(m) {
+        if (!m) return;
+        const poner = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
+        poner('valMielPeriodo', `${m.miel_kg} kg`);
+        poner('subMielPeriodo', m.periodo_label);
+        poner('valVisitasPeriodo', m.visitas_total);
+        poner('valCosechasPeriodo', m.cosechas_total);
+    }
+
     // Dibujar la tabla con el arreglo de datos
     function renderTabla(tipo, items) {
         const conf = configReportes[tipo];
@@ -385,7 +399,8 @@
         const tbody = document.getElementById('tablaPreviewBody');
         const badge = document.getElementById('badgeTotalRegistros');
 
-        badge.textContent = `${items.length} registros`;
+        badge.textContent = textoRegistros(items.length);
+        document.querySelectorAll('.rep-registros-rapidos').forEach(el => { el.textContent = textoRegistros(items.length); });
 
         // Encabezados
         thead.innerHTML = `<tr>${conf.headersTh.map(h => `<th>${h}</th>`).join('')}</tr>`;
@@ -425,17 +440,6 @@
         window.location.href = url;
     }
 
-    // Exportar a PDF / Vista de Impresión Oficial SENA
-    function exportarPdf() {
-        const apiario = document.getElementById('selectApiario').value;
-        const desde = document.getElementById('inputDesde').value;
-        const hasta = document.getElementById('inputHasta').value;
-        const estado = document.getElementById('selectEstado').value;
-
-        const url = `${window.ReportesConfig?.pdfUrl || ""}?tipo=${currentTipo}&apiario=${encodeURIComponent(apiario)}&desde=${desde}&hasta=${hasta}&estado=${encodeURIComponent(estado)}`;
-        window.open(url, '_blank');
-    }
-
     // Descargar desde el historial
     function descargarHistorico(formato, tipo) {
         if (formato.toLowerCase() === 'excel') {
@@ -443,6 +447,7 @@
             window.location.href = url;
         } else {
             abrirModalReporteFlotante(tipo);
+            descargarPdfAutomatico(tipo);
         }
     }
 
@@ -462,7 +467,7 @@
 
         let tituloRep = 'Reporte de Producción de Miel';
         if (tipo === 'inspeccion') tituloRep = 'Reporte de Inspecciones de Colmenas';
-        if (tipo === 'colmenas') tituloRep = 'Censo y Estado Sanitario de Colmenas';
+        if (tipo === 'colmenas') tituloRep = 'Estado de Colmenas';
         if (tipo === 'inventario') tituloRep = 'Inventario de Insumos, EPP y Material Apícola';
         if (tipo === 'bajas') tituloRep = 'Historial de Bajas';
         if (tipo === 'alimentacion') tituloRep = 'Reporte de Alimentación de Colmenas';
@@ -470,7 +475,6 @@
 
         let totalMiel = 0;
         let totalVisitas = 0;
-        let totalItems = 0;
 
         let theadHtml = '';
         let tbodyHtml = '';
@@ -502,7 +506,7 @@
                             <td style="text-align: center;"><span class="badge-colmena-print">${r.colmena || '-'}</span></td>
                             <td style="text-align: center;">${r.ultima_visita || '-'}</td>
                             <td style="text-align: center;">${r.visitas || 1}</td>
-                            <td style="text-align: right;"><strong style="color:#d97706;">${parseFloat(r.miel_kg || 0).toFixed(2)} kg</strong></td>
+                            <td style="text-align: right;"><strong style="color:#d97706;">${parseFloat(r.miel_kg || 0).toFixed(2).replace('.', ',')} kg</strong></td>
                             <td style="text-align: left;" title="${r.responsable || '-'}">${r.responsable || '-'}</td>
                             <td style="text-align: center;"><span class="badge-status-print ${stClass}">${st}</span></td>
                         </tr>
@@ -512,7 +516,7 @@
                 tbodyHtml += `
                     <tr class="total-row">
                         <td colspan="4" style="text-align:right; text-transform:uppercase;">Total Consolidado Miel:</td>
-                        <td style="text-align:right; color:#d97706; font-weight:800;">${totalMiel.toFixed(2)} kg</td>
+                        <td style="text-align:right; color:#d97706; font-weight:800;">${totalMiel.toFixed(2).replace('.', ',')} kg</td>
                         <td colspan="2"></td>
                     </tr>
                 `;
@@ -582,14 +586,13 @@
                     <th style="width: 11%; text-align: center;">Fecha</th>
                     <th style="width: 12%; text-align: center;">N.° Registro</th>
                     <th style="width: 10%; text-align: center;">Colmena</th>
-                    <th style="width: 23%; text-align: left;">Alimento</th>
-                    <th style="width: 14%; text-align: right;">Cantidad</th>
-                    <th style="width: 14%; text-align: center;">Origen</th>
-                    <th style="width: 16%; text-align: left;">Responsable</th>
+                    <th style="width: 31%; text-align: left;">Alimento</th>
+                    <th style="width: 16%; text-align: right;">Cantidad</th>
+                    <th style="width: 20%; text-align: left;">Responsable</th>
                 </tr>
             `;
             if (currentData.length === 0) {
-                tbodyHtml = `<tr><td colspan="7" style="text-align:center; padding:1.5rem; color:#94a3b8;">No se encontraron alimentaciones para los criterios seleccionados.</td></tr>`;
+                tbodyHtml = `<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:#94a3b8;">No se encontraron alimentaciones para los criterios seleccionados.</td></tr>`;
             } else {
                 tbodyHtml = currentData.map(r => `
                     <tr>
@@ -598,7 +601,6 @@
                         <td style="text-align: center;"><span class="badge-colmena-print">${esc(r.colmena)}</span></td>
                         <td style="text-align: left;"><strong>${esc(r.alimento)}</strong></td>
                         <td style="text-align: right;"><strong>${fmtN(r.cantidad)} ${esc(r.unidad)}</strong></td>
-                        <td style="text-align: center;">${esc(r.origen)}</td>
                         <td style="text-align: left;">${esc(r.responsable)}</td>
                     </tr>
                 `).join('');
@@ -677,7 +679,6 @@
                 tbodyHtml = `<tr><td colspan="8" style="text-align:center; padding:1.5rem; color:#94a3b8;">No hay elementos de inventario registrados.</td></tr>`;
             } else {
                 tbodyHtml = currentData.map(r => {
-                    totalItems += parseInt(r.cantidad || 0);
                     const st = r.estado || 'Activo';
                     const stLower = st.toLowerCase();
                     const stClass = stLower.includes('inact') ? 'inactiva' : 'activa';
@@ -687,8 +688,8 @@
                             <td style="text-align: left;" title="${r.nombre || '-'}"><strong>${r.nombre || '-'}</strong></td>
                             <td style="text-align: left;">${r.categoria || '-'}</td>
                             <td style="text-align: left;">${r.bodega || '-'}</td>
-                            <td style="text-align: right;"><strong>${r.cantidad || 0} ${r.unidad || ''}</strong></td>
-                            <td style="text-align: center;">${r.stock_minimo || 0}</td>
+                            <td style="text-align: right;"><strong>${fmtN(r.cantidad)} ${r.unidad || ''}</strong></td>
+                            <td style="text-align: center;">${fmtN(r.stock_minimo)}</td>
                             <td style="text-align: center;"><span class="badge-status-print ${stClass}">${st}</span></td>
                             <td style="text-align: left;" title="${r.responsable || '-'}">${r.responsable || '-'}</td>
                         </tr>
@@ -703,7 +704,7 @@
             kpisHtml = `
                 <div class="kpi-mini-card amber">
                     <span class="kpi-mini-label">Miel Cosechada</span>
-                    <span class="kpi-mini-value amber">${totalMiel.toFixed(2)} kg</span>
+                    <span class="kpi-mini-value amber">${totalMiel.toFixed(2).replace('.', ',')} kg</span>
                 </div>
                 <div class="kpi-mini-card">
                     <span class="kpi-mini-label">Total Cosechas</span>
@@ -711,7 +712,7 @@
                 </div>
                 <div class="kpi-mini-card">
                     <span class="kpi-mini-label">Colmenas con Producción</span>
-                    <span class="kpi-mini-value">${currentData.length}</span>
+                    <span class="kpi-mini-value">${new Set(currentData.map(r => r.colmena)).size}</span>
                 </div>
             `;
         } else if (tipo === 'inspeccion') {
@@ -786,23 +787,23 @@
                     <span class="kpi-mini-value">${new Set(currentData.map(d => d.apiario)).size}</span>
                 </div>
                 <div class="kpi-mini-card">
-                    <span class="kpi-mini-label">Censo</span>
-                    <span class="kpi-mini-value">Actualizado</span>
+                    <span class="kpi-mini-label">En Uso</span>
+                    <span class="kpi-mini-value">${currentData.filter(d => d.estado !== 'Inactiva').length}</span>
                 </div>
             `;
         } else {
             kpisHtml = `
                 <div class="kpi-mini-card">
-                    <span class="kpi-mini-label">Total en Stock</span>
-                    <span class="kpi-mini-value green">${totalItems} unidades</span>
+                    <span class="kpi-mini-label">Bajo el Mínimo</span>
+                    <span class="kpi-mini-value green">${currentData.filter(r => r.estado !== 'Inactivo' && parseFloat(r.cantidad) <= parseFloat(r.stock_minimo)).length}</span>
                 </div>
                 <div class="kpi-mini-card">
                     <span class="kpi-mini-label">Ítems Registrados</span>
                     <span class="kpi-mini-value">${currentData.length}</span>
                 </div>
                 <div class="kpi-mini-card">
-                    <span class="kpi-mini-label">Estado Bodega</span>
-                    <span class="kpi-mini-value">Activo</span>
+                    <span class="kpi-mini-label">Bodegas</span>
+                    <span class="kpi-mini-value">${new Set(currentData.map(r => r.bodega)).size}</span>
                 </div>
             `;
         }
@@ -814,13 +815,13 @@
             <div class="rep-header">
                 <div class="rep-header-left">
                     <img src="${window.ReportesConfig?.logoUrl || ""}" 
-                         alt="SENA Logo" 
+                         alt="Unidad Apícola" 
                          class="rep-logo"
                          onerror="this.onerror=null; this.src='${window.ReportesConfig?.logoFallback || ""}';">
                     <div>
                         <div class="rep-inst-sena">Servicio Nacional de Aprendizaje • SENA</div>
                         <div class="rep-inst-cefa">Centro de Formación Agroindustrial La Angostura</div>
-                        <div class="rep-app-brand">SENA <span>APÍCOLA</span></div>
+                        <div class="rep-app-brand">UNIDAD <span>APÍCOLA</span></div>
                     </div>
                 </div>
                 <div class="rep-header-right">
@@ -832,7 +833,7 @@
 
             <div class="rep-title-strip">
                 <div class="rep-title-text">${tituloRep}</div>
-                <div class="rep-badge-periodo">Período: ${dStr} al ${hStr}</div>
+                <div class="rep-badge-periodo">${SIN_PERIODO.includes(tipo) ? 'Corte: ' + new Date().toLocaleDateString('es-CO') : `Período: ${dStr} al ${hStr}`}</div>
             </div>
 
             <div class="rep-kpis-bar">
@@ -853,22 +854,15 @@
                     <div class="sign-name">${userName}</div>
                     <div class="sign-charge">Apicultor · SENA CEFA</div>
                 </div>
-                <div class="rep-sign-box">
-                    <div class="sign-name">Sergio Barrera</div>
-                    <div class="sign-charge">Instructor / Apicultor Técnico Responsable</div>
-                </div>
             </div>
 
             <footer class="rep-footer">
                 <div>SENA Centro de Formación Agroindustrial La Angostura • Campoalegre, Huila</div>
-                <div>Sistema de Información ERP SENA Empresa • SENA Apícola</div>
+                <div>Sistema de Información ERP SENA Empresa • Unidad Apícola</div>
             </footer>
         `;
 
         modal.classList.add('is-open');
-
-        // Descarga automática e inmediata del reporte en PDF al presionar "Reporte"
-        descargarPdfAutomatico(tipo);
     }
 
     function descargarPdfAutomatico(tipoOverride) {
@@ -878,8 +872,8 @@
         const tipo = tipoOverride || currentTipo || 'miel';
         const tipoName = tipo.toUpperCase();
         const now = new Date();
-        const dateSlug = now.toISOString().slice(0, 10).replace(/-/g, '');
-        const filename = `Reporte_Oficial_SENA_${tipoName}_${dateSlug}.pdf`;
+        const dateSlug = hoyLocal().replace(/-/g, '');
+        const filename = `Reporte_Unidad_Apicola_${tipoName}_${dateSlug}.pdf`;
 
         // Notificación flotante informativa
         const toast = document.getElementById('apToast');
@@ -957,7 +951,7 @@
             <html lang="es">
             <head>
                 <meta charset="UTF-8">
-                <title>Reporte SENA APÍCOLA</title>
+                <title>Reporte Unidad Apícola</title>
                 <link rel="preconnect" href="https://fonts.googleapis.com">
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -1184,7 +1178,7 @@
                     }
                     .rep-signatures {
                         display: grid;
-                        grid-template-columns: 1fr 1fr;
+                        grid-template-columns: minmax(0, 340px); justify-content: center;
                         gap: 2rem;
                         margin-top: 1.25rem;
                         padding-top: 4px;

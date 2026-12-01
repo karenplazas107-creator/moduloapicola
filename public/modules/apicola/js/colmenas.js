@@ -1,4 +1,5 @@
 let colmenasList = window.ColmenasConfig?.colmenasList || [];
+    const soloConsulta = !!window.ColmenasConfig?.soloConsulta;   // el aprendiz solo consulta
 
     document.addEventListener('DOMContentLoaded', () => {
         renderColmenasTable();
@@ -83,9 +84,9 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
                 <td style="text-align: center;">
                     <div class="ap-actions-group" style="justify-content: center;">
                         <button type="button" class="ap-action-btn view" onclick="openColmenaDetailModal(${c.id})" title="Ver detalle"><i class="fas fa-eye"></i></button>
-                        <button type="button" class="ap-action-btn edit" onclick="openEditColmenaModal(${c.id})" title="Editar colmena"><i class="fas fa-pen-to-square"></i></button>
+                        ${soloConsulta ? '' : `<button type="button" class="ap-action-btn edit" onclick="openEditColmenaModal(${c.id})" title="Editar colmena"><i class="fas fa-pen-to-square"></i></button>`}
                         <a href="${inspectionUrl}" class="ap-action-btn" style="color: #0284c7;" title="Ir a inspección de ${c.code}"><i class="fas fa-notes-medical"></i></a>
-                        ${isInactive 
+                        ${soloConsulta ? '' : isInactive
                             ? `<button type="button" class="ap-action-btn activate" style="color: #059669;" onclick="toggleColmenaStatus(${c.id})" title="Activar colmena"><i class="fas fa-circle-check"></i></button>` 
                             : `<button type="button" class="ap-action-btn deactivate" style="color: #ef4444;" onclick="desactivarColmena(${c.id}, '${c.code}')" title="Desactivar colmena"><i class="fas fa-ban"></i></button>`
                         }
@@ -132,7 +133,7 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('No se permiten números en la especie de abeja. Solo se aceptan letras.');
+                apAviso('No se permiten números en la especie de abeja. Solo se aceptan letras.');
             }
             input.focus();
             return;
@@ -167,7 +168,7 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         showToast(`Especie "${val}" agregada.`);
     }
 
-    // ==================== GESTIÓN DE RESPONSABLE (SOLO SERGIO O NUEVO) ====================
+    // ==================== NOMBRES SIN NÚMEROS ====================
     function validarTextoSinNumerosColmena(input, errorSpanId) {
         const errorSpan = document.getElementById(errorSpanId);
         if (/\d/.test(input.value)) {
@@ -201,10 +202,9 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         document.getElementById('modalColmenaEstado').value = 'Activa';
 
         const apiarioSelect = document.getElementById('modalColmenaApiario');
-        if (apiarioSelect && apiarioSelect.options.length > 0) {
-            const primerActivo = Array.from(apiarioSelect.options).findIndex(o => !o.textContent.includes('(Inactivo)'));
-            apiarioSelect.selectedIndex = primerActivo >= 0 ? primerActivo : 0;
-        }
+        bloquearApiario(false);
+        apiarioSelect.selectedIndex = Array.from(apiarioSelect.options).findIndex(o => !o.disabled);
+        document.getElementById('modalColmenaNotas').value = '';
 
         const tipoSelect = document.getElementById('modalColmenaTipoAbeja');
         if (tipoSelect && tipoSelect.options.length > 0) {
@@ -214,6 +214,18 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         document.getElementById('modalColmenaOtroTipoAbeja').value = '';
 
         document.getElementById('modalColmenaBackdrop').classList.add('is-open');
+    }
+
+    // Al editar, el apiario no se cambia: para eso están los Traslados
+    function bloquearApiario(editando) {
+        const select = document.getElementById('modalColmenaApiario');
+        select.disabled = editando;
+        select.style.background = editando ? '#f1f5f9' : '#ffffff';
+        select.style.color = editando ? '#64748b' : '#0f172a';
+        select.style.cursor = editando ? 'not-allowed' : '';
+        document.getElementById('modalColmenaApiarioNota').textContent = editando
+            ? 'Para pasar la colmena a otro apiario usa el botón "Traslados".'
+            : 'Solo se puede elegir un apiario activo.';
     }
 
     function openEditColmenaModal(id) {
@@ -268,8 +280,9 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         document.getElementById('modalColmenaOtroTipoAbeja').value = '';
 
         document.getElementById('modalColmenaEstado').value = item.estado;
+        document.getElementById('modalColmenaNotas').value = item.notas || '';
+        bloquearApiario(true);
 
-        
         let dateVal = item.instalacionRaw;
         if (!dateVal && item.instalacion && item.instalacion.includes('/')) {
             const parts = item.instalacion.split('/');
@@ -338,10 +351,9 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
                 apiario_name: apiario,
                 tipo_abeja: tipoAbeja,
                 installation_date: rawFecha,
-                last_visit_date: rawFecha,
                 status: estado,
                 motivo: motivo,
-                notes: id ? undefined : 'Colmena registrada desde el panel del apicultor.'
+                notes: document.getElementById('modalColmenaNotas').value.trim()
             };
 
             const response = await fetch(url, {
@@ -365,11 +377,13 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
             }
 
             const savedItem = result.data;
-            let instalacionFormatted = rawFecha;
-            if (rawFecha && rawFecha.includes('-')) {
-                const parts = rawFecha.split('-');
-                instalacionFormatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
-            }
+            const aDMY = (iso) => {
+                const partes = String(iso || '').substring(0, 10).split('-');
+                return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : '';
+            };
+            const instalacionFormatted = aDMY(rawFecha);
+            // La última visita la calcula el sistema a partir de las inspecciones
+            const visitaIso = String(savedItem.last_visit_date || rawFecha).substring(0, 10);
 
             const formattedRow = {
                 id: savedItem.id,
@@ -379,8 +393,8 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
                 responsable: savedItem.responsable,
                 instalacion: instalacionFormatted,
                 instalacionRaw: rawFecha,
-                ultimaVisita: instalacionFormatted,
-                ultimaVisitaRaw: rawFecha,
+                ultimaVisita: aDMY(visitaIso),
+                ultimaVisitaRaw: visitaIso,
                 estado: savedItem.status,
                 notas: savedItem.notes || ''
             };
@@ -435,7 +449,8 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         document.getElementById('colmenaDetailResp').textContent = item.responsable;
         document.getElementById('colmenaDetailInstall').textContent = item.instalacion;
         document.getElementById('colmenaDetailLastVisit').textContent = item.ultimaVisita || 'Sin visita reciente';
-        document.getElementById('colmenaDetailNotas').textContent = item.notas || 'Sin observaciones fitosanitarias registradas.';
+        document.getElementById('colmenaDetailTipoAbeja').textContent = item.tipoAbeja || 'Apis mellifera';
+        document.getElementById('colmenaDetailNotas').textContent = item.notas || 'Sin observaciones.';
 
         const badge = document.getElementById('colmenaDetailStatusBadge');
         badge.textContent = item.estado;
@@ -445,7 +460,11 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
         const linkProd = document.getElementById('linkIrProduccionColmena');
         if (linkProd) linkProd.href = `${window.ColmenasConfig?.baseUrl || "/apicola/colmenas"}/${encodeURIComponent(item.code)}/producciones`;
 
-        document.getElementById('btnEditFromColmenaDetail').onclick = () => {
+        const linkAli = document.getElementById('linkIrAlimentacionColmena');
+        if (linkAli) linkAli.href = `${window.ColmenasConfig?.baseUrl || "/apicola/colmenas"}/${encodeURIComponent(item.code)}/alimentaciones`;
+
+        const btnEditar = document.getElementById('btnEditFromColmenaDetail');
+        if (btnEditar) btnEditar.onclick = () => {
             closeColmenaDetailModal();
             openEditColmenaModal(item.id);
         };

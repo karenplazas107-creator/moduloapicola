@@ -59,6 +59,13 @@ class TrasladoController extends Controller
 
         $colmenas = Colmena::whereIn('code', $v['colmenas'])->get();
         foreach ($colmenas as $colmena) {
+            if ($motivoFecha = $colmena->motivoFechaAnterior($v['fecha'])) {
+                return response()->json(['success' => false, 'message' => $motivoFecha], 422);
+            }
+            $ultima = $colmena->ultimaFechaRegistrada();
+            if ($ultima && substr($v['fecha'], 0, 10) < $ultima->format('Y-m-d')) {
+                return response()->json(['success' => false, 'message' => "La colmena {$colmena->code} tiene registros hasta el {$ultima->format('d/m/Y')}: el traslado no puede ser anterior a esa fecha."], 422);
+            }
             if ($colmena->status === 'Inactiva') {
                 return response()->json(['success' => false, 'message' => "La colmena {$colmena->code} está inactiva: no se puede trasladar."], 422);
             }

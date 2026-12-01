@@ -45,8 +45,8 @@
 
         filtered.forEach(item => {
             const tr = document.createElement('tr');
-            const isStockBajo = parseFloat(item.cantidad) <= parseFloat(item.stock_minimo);
             const isInactive = (item.estado === 'Inactivo');
+            const isStockBajo = !isInactive && parseFloat(item.cantidad) <= parseFloat(item.stock_minimo);
 
             if (isStockBajo) {
                 tr.className = 'row-stock-bajo';
@@ -57,7 +57,7 @@
                 : `<span class="inv-badge-disponible">Disponible</span>`;
 
             if (isInactive) {
-                estadoBadge += ` <span style="display:inline-block; padding: 2px 8px; border-radius: 50px; font-size: 0.72rem; font-weight: 800; background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; margin-left: 4px;">Inactivo</span>`;
+                estadoBadge = ` <span style="display:inline-block; padding: 2px 8px; border-radius: 50px; font-size: 0.72rem; font-weight: 800; background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; margin-left: 4px;">Inactivo</span>`;
             }
 
             const unidad = item.unidad_medida || 'unidad';
@@ -106,13 +106,10 @@
 
     function actualizarMetricas() {
         const total = inventarioData.length;
-        const bodegasDistintas = new Set(inventarioData.map(i => (i.bodega || '').toLowerCase()).filter(Boolean));
         const activos = inventarioData.filter(i => i.estado !== 'Inactivo').length;
-        const alertaStock = inventarioData.filter(i => parseFloat(i.cantidad) <= parseFloat(i.stock_minimo)).length;
+        const alertaStock = inventarioData.filter(i => i.estado !== 'Inactivo' && parseFloat(i.cantidad) <= parseFloat(i.stock_minimo)).length;
 
         document.getElementById('cardTotalElementos').textContent = total;
-        const cardBodegas = document.getElementById('cardBodegas');
-        if (cardBodegas) cardBodegas.textContent = Math.max(bodegasDistintas.size, 1);
         const cardActivos = document.getElementById('cardActivos');
         if (cardActivos) cardActivos.textContent = activos;
         document.getElementById('cardAlertaStock').textContent = alertaStock;
@@ -204,6 +201,7 @@
         if (selBodega) {
             selBodega.selectedIndex = 0;
             toggleRegistrarNuevaBodega(selBodega.value);
+            poblarElementosPorTipo(document.getElementById('inputTipo').value);
         }
         document.getElementById('inputCantidadInicial').value = 1;
         document.getElementById('inputStockMinimo').value = 5;
@@ -215,30 +213,26 @@
         document.getElementById('modalAgregarBackdrop').classList.remove('is-open');
     }
 
+    const TIPOS_ELEMENTO = ['Herramienta', 'Insumo', 'Alimento'];
+
     function seleccionarTipo(tipo) {
         document.getElementById('inputTipo').value = tipo;
-        const btnHerramienta = document.getElementById('btnHerramienta');
-        const btnInsumo = document.getElementById('btnInsumo');
-
-        if (tipo === 'Herramienta') {
-            btnHerramienta.classList.add('active');
-            btnInsumo.classList.remove('active');
-        } else {
-            btnInsumo.classList.add('active');
-            btnHerramienta.classList.remove('active');
-        }
+        TIPOS_ELEMENTO.forEach(t => document.getElementById(`btn${t}`)?.classList.toggle('active', t === tipo));
 
         // El selector de elementos solo muestra los que corresponden al tipo elegido
         poblarElementosPorTipo(tipo);
         const selUnidad = document.getElementById('selectUnidadMedida');
-        if (selUnidad && !selUnidad.disabled) selUnidad.value = (tipo === 'Insumo') ? 'kg' : 'unidad';
+        if (selUnidad && !selUnidad.disabled) selUnidad.value = (tipo === 'Herramienta') ? 'unidad' : 'kg';
         actualizarCamposCantidad();
     }
 
     function poblarElementosPorTipo(tipo) {
         const select = document.getElementById('selectElemento');
         if (!select) return;
-        const lista = (window.InventarioConfig?.elementosPorTipo || {})[tipo] || [];
+        // No se ofrecen los que ya están en la bodega elegida (para sumarles cantidad está Movimientos)
+        const bodega = (document.getElementById('selectBodega')?.value || '').toLowerCase();
+        const yaEstan = new Set(inventarioData.filter(i => String(i.bodega || '').toLowerCase() === bodega).map(i => String(i.nombre).toLowerCase()));
+        const lista = ((window.InventarioConfig?.elementosPorTipo || {})[tipo] || []).filter(n => !yaEstan.has(n.toLowerCase()));
         const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
         select.innerHTML = lista.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
             + '<option value="__nuevo__">+ Registrar uno nuevo...</option>';
@@ -261,6 +255,7 @@
     }
 
     function toggleRegistrarNuevaBodega(val) {
+        poblarElementosPorTipo(document.getElementById('inputTipo').value);
         const seccion = document.getElementById('seccionRegistrarNuevaBodega');
         const input = document.getElementById('inputNombreNuevaBodega');
         if (!seccion) return;
@@ -294,13 +289,13 @@
         
         if (isNuevo) {
             if (!nombreNuevo) {
-                alert('Por favor ingrese el nombre del nuevo elemento.');
+                apAviso('Por favor ingrese el nombre del nuevo elemento.');
                 document.getElementById('inputNombreNuevo').focus();
                 return;
             }
             if (/\d/.test(nombreNuevo)) {
                 validarTextoSinNumerosInventario(document.getElementById('inputNombreNuevo'), 'errorNombreElemento');
-                alert('Error: El nombre del elemento no puede contener números, solo letras.');
+                apAviso('Error: El nombre del elemento no puede contener números, solo letras.');
                 document.getElementById('inputNombreNuevo').focus();
                 return;
             }
@@ -308,13 +303,13 @@
 
         if (isNuevaBodega) {
             if (!nombreNuevaBodega) {
-                alert('Por favor ingrese el nombre de la nueva bodega.');
+                apAviso('Por favor ingrese el nombre de la nueva bodega.');
                 document.getElementById('inputNombreNuevaBodega').focus();
                 return;
             }
             if (/\d/.test(nombreNuevaBodega)) {
                 validarTextoSinNumerosInventario(document.getElementById('inputNombreNuevaBodega'), 'errorNombreNuevaBodega');
-                alert('Error: El nombre de la bodega no puede contener números, solo letras.');
+                apAviso('Error: El nombre de la bodega no puede contener números, solo letras.');
                 document.getElementById('inputNombreNuevaBodega').focus();
                 return;
             }
@@ -323,7 +318,7 @@
         const bodega = isNuevaBodega ? nombreNuevaBodega : bodegaSelect;
         const cantidadInicial = parseFloat(document.getElementById('inputCantidadInicial').value) || 0;
         if (cantidadInicial <= 0) {
-            alert('La cantidad inicial debe ser mayor a 0.');
+            apAviso('La cantidad inicial debe ser mayor a 0.');
             document.getElementById('inputCantidadInicial').focus();
             return;
         }
@@ -368,13 +363,14 @@
                 cerrarModalAgregar();
                 renderInventarioTable();
                 actualizarMetricas();
+                window.apRefrescarCampana?.();
                 showToast(data.message || 'Elemento agregado con éxito');
             } else {
-                alert(data.message || 'Error al guardar el elemento.');
+                apAviso(data.message || 'Error al guardar el elemento.');
             }
         } catch (err) {
             console.error(err);
-            alert('Error de conexión al servidor al guardar elemento.');
+            apAviso('Error de conexión al servidor al guardar elemento.');
         } finally {
             btnSubmit.disabled = false;
             btnSubmit.textContent = 'Guardar';
@@ -438,9 +434,18 @@
 
         document.getElementById('editSelectUnidadMedida').value = item.unidad_medida || 'unidad';
         document.getElementById('editCantidad').value = item.cantidad || 0;
-        document.getElementById('editCantidad').step = unidadAdmiteDecimales(item.unidad_medida) ? 'any' : '1';
-        document.getElementById('editStockMinimo').value = item.stock_minimo || 5;
+        document.getElementById('editStockMinimo').value = item.stock_minimo ?? 5;
         document.getElementById('editSelectEstado').value = item.estado || 'Activo';
+
+        // Con movimientos registrados la bodega, la unidad y el paso a/desde Herramienta quedan fijos
+        const conMovimientos = (item.movimientos || []).length > 0;
+        ['editSelectBodega', 'editSelectUnidadMedida'].forEach(campo => { document.getElementById(campo).disabled = conMovimientos; });
+        TIPOS_ELEMENTO.forEach(t => {
+            const boton = document.getElementById(`editBtn${t}`);
+            const permitido = !conMovimientos || t === item.categoria || (t !== 'Herramienta' && item.categoria !== 'Herramienta');
+            boton.disabled = !permitido;
+        });
+        document.getElementById('editNotaBloqueo').style.display = conMovimientos ? '' : 'none';
 
         document.getElementById('modalEditarBackdrop').classList.add('is-open');
     }
@@ -451,16 +456,7 @@
 
     function seleccionarTipoEdicion(tipo) {
         document.getElementById('editInputTipo').value = tipo;
-        const btnHerramienta = document.getElementById('editBtnHerramienta');
-        const btnInsumo = document.getElementById('editBtnInsumo');
-
-        if (tipo === 'Herramienta') {
-            btnHerramienta.classList.add('active');
-            btnInsumo.classList.remove('active');
-        } else {
-            btnInsumo.classList.add('active');
-            btnHerramienta.classList.remove('active');
-        }
+        TIPOS_ELEMENTO.forEach(t => document.getElementById(`editBtn${t}`)?.classList.toggle('active', t === tipo));
     }
 
     function toggleEditarNuevaBodega(val) {
@@ -490,27 +486,27 @@
         const nombreNuevaBodega = document.getElementById('editNombreNuevaBodega') ? document.getElementById('editNombreNuevaBodega').value.trim() : '';
 
         if (!nombre) {
-            alert('Por favor ingrese el nombre del elemento.');
+            apAviso('Por favor ingrese el nombre del elemento.');
             document.getElementById('editNombre').focus();
             return;
         }
 
         if (/\d/.test(nombre)) {
             validarTextoSinNumerosInventario(document.getElementById('editNombre'), 'errorEditNombre');
-            alert('Error: El nombre del elemento no puede contener números, solo letras.');
+            apAviso('Error: El nombre del elemento no puede contener números, solo letras.');
             document.getElementById('editNombre').focus();
             return;
         }
 
         if (isNuevaBodega) {
             if (!nombreNuevaBodega) {
-                alert('Por favor ingrese el nombre de la nueva bodega.');
+                apAviso('Por favor ingrese el nombre de la nueva bodega.');
                 document.getElementById('editNombreNuevaBodega').focus();
                 return;
             }
             if (/\d/.test(nombreNuevaBodega)) {
                 validarTextoSinNumerosInventario(document.getElementById('editNombreNuevaBodega'), 'errorEditNombreBodega');
-                alert('Error: El nombre de la bodega no puede contener números, solo letras.');
+                apAviso('Error: El nombre de la bodega no puede contener números, solo letras.');
                 document.getElementById('editNombreNuevaBodega').focus();
                 return;
             }
@@ -518,7 +514,6 @@
 
         const bodega = isNuevaBodega ? nombreNuevaBodega : selectBodega;
         const unidadMedida = document.getElementById('editSelectUnidadMedida').value;
-        const cantidad = parseFloat(document.getElementById('editCantidad').value) || 0;
         const stockMinimo = parseFloat(document.getElementById('editStockMinimo').value) || 0;
         const estado = document.getElementById('editSelectEstado').value;
 
@@ -541,7 +536,6 @@
             bodega: bodega,
             nombre_nueva_bodega: isNuevaBodega ? nombreNuevaBodega : '',
             unidad_medida: unidadMedida,
-            cantidad: cantidad,
             stock_minimo: stockMinimo,
             estado: estado,
         };
@@ -576,97 +570,17 @@
                 cerrarModalEditar();
                 renderInventarioTable();
                 actualizarMetricas();
+                window.apRefrescarCampana?.();
                 showToast(data.message || 'Elemento actualizado con éxito');
             } else {
-                alert(data.message || 'Error al actualizar el elemento.');
+                apAviso(data.message || 'Error al actualizar el elemento.');
             }
         } catch (err) {
             console.error(err);
-            alert('Error de conexión al servidor al actualizar elemento.');
+            apAviso('Error de conexión al servidor al actualizar elemento.');
         } finally {
             btnSubmit.disabled = false;
             btnSubmit.textContent = 'Guardar cambios';
-        }
-    }
-
-    // ==================== MODAL: REGISTRAR MOVIMIENTO ====================
-    function abrirModalMovimiento(id) {
-        const item = inventarioData.find(i => i.id === id);
-        if (!item) return;
-
-        selectedItemId = item.id;
-        document.getElementById('formMovimiento').reset();
-        document.getElementById('movItemId').value = item.id;
-        document.getElementById('movItemNombre').textContent = item.nombre;
-        document.getElementById('movItemCodigo').textContent = item.codigo;
-        document.getElementById('movItemBodega').textContent = item.bodega;
-        document.getElementById('movItemDisponible').textContent = `${fmtCant(item.cantidad)} ${item.unidad_medida || 'unidad'}`;
-        document.getElementById('movCantidad').step = unidadAdmiteDecimales(item.unidad_medida) ? 'any' : '1';
-        document.getElementById('movFecha').value = new Date().toISOString().split('T')[0];
-        setTipoMovimiento('Entrada');
-
-        document.getElementById('modalMovimientoBackdrop').classList.add('is-open');
-    }
-
-    function cerrarModalMovimiento() {
-        document.getElementById('modalMovimientoBackdrop').classList.remove('is-open');
-    }
-
-    function setTipoMovimiento(tipo) {
-        document.getElementById('movTipo').value = tipo;
-        const btnE = document.getElementById('btnTipoEntrada');
-        const btnS = document.getElementById('btnTipoSalida');
-
-        btnE.className = 'tipo-pill-btn' + (tipo === 'Entrada' ? ' active' : '');
-        btnS.className = 'tipo-pill-btn' + (tipo === 'Salida' ? ' active' : '');
-    }
-
-    async function guardarMovimiento(e) {
-        e.preventDefault();
-        const id = document.getElementById('movItemId').value;
-        const payload = {
-            tipo: document.getElementById('movTipo').value,
-            cantidad: parseFloat(document.getElementById('movCantidad').value) || 1,
-            fecha: document.getElementById('movFecha').value,
-            motivo: document.getElementById('movMotivo').value.trim(),
-        };
-
-        const btnSubmit = document.getElementById('btnSubmitMovimiento');
-        btnSubmit.disabled = true;
-        btnSubmit.textContent = 'Confirmando...';
-
-        try {
-            const resp = await fetch(`${window.InventarioConfig?.baseUrl || "/apicola/inventario"}/${id}/movimiento`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': (window.InventarioConfig?.csrfToken || (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '')),
-                    'Accept': 'application/json',
-                },
-                body: JSON.stringify(payload)
-            });
-
-            const data = await resp.json();
-
-            if (resp.ok && data.success) {
-                const idx = inventarioData.findIndex(i => i.id == id);
-                if (idx !== -1) {
-                    inventarioData[idx] = data.data.item;
-                }
-
-                cerrarModalMovimiento();
-                renderInventarioTable();
-                actualizarMetricas();
-                showToast(data.message || 'Movimiento registrado con éxito');
-            } else {
-                alert(data.message || 'Error al registrar el movimiento.');
-            }
-        } catch (err) {
-            console.error(err);
-            alert('Error de conexión al registrar el movimiento.');
-        } finally {
-            btnSubmit.disabled = false;
-            btnSubmit.textContent = 'Confirmar movimiento';
         }
     }
 
@@ -684,7 +598,12 @@
 
         const isStockBajo = parseFloat(item.cantidad) <= parseFloat(item.stock_minimo);
         const badge = document.getElementById('histEstadoBadge');
-        if (isStockBajo) {
+        badge.removeAttribute('style');
+        if (item.estado === 'Inactivo') {
+            badge.className = '';
+            badge.textContent = 'Inactivo';
+            badge.style.cssText = 'display:inline-block; padding:2px 10px; border-radius:50px; font-size:0.75rem; font-weight:800; background:#fee2e2; color:#dc2626; border:1px solid #fecaca;';
+        } else if (isStockBajo) {
             badge.className = 'inv-badge-bajo';
             badge.textContent = 'Stock bajo';
         } else {
@@ -739,14 +658,6 @@
         document.getElementById('modalHistorialBackdrop').classList.remove('is-open');
     }
 
-    function abrirMovimientoDesdeHistorial() {
-        const id = selectedItemId;
-        cerrarModalHistorial();
-        if (id) {
-            abrirModalMovimiento(id);
-        }
-    }
-
     async function toggleInventarioStatus(id) {
         // Para desactivar un elemento hay que indicar el motivo
         const actual = inventarioData.find(i => i.id === id);
@@ -784,9 +695,10 @@
             showToast(data.message || 'Estado actualizado con éxito.');
             renderInventarioTable();
             actualizarMetricas();
+            window.apRefrescarCampana?.();
         } catch (err) {
             console.error(err);
-            alert(err.message || 'Error al cambiar estado del elemento.');
+            apAviso(err.message || 'Error al cambiar estado del elemento.');
         }
     }
 
@@ -821,15 +733,9 @@
             showToast(data.message || `Elemento ${codigo} desactivado con éxito.`);
             renderInventarioTable();
             actualizarMetricas();
+            window.apRefrescarCampana?.();
         } catch (err) {
             console.error(err);
-            alert(err.message || 'Error al desactivar elemento del inventario.');
+            apAviso(err.message || 'Error al desactivar elemento del inventario.');
         }
     }
-
-    // Cerrar modal al hacer clic en el backdrop
-    window.addEventListener('click', (e) => {
-        if (e.target.classList.contains('ap-modal-backdrop')) {
-            e.target.classList.remove('is-open');
-        }
-    });

@@ -1,6 +1,6 @@
 @extends('apicola::Admin.layout')
 
-@section('title', 'Gestión de Apiarios • SENA APÍCOLA')
+@section('title', 'Gestión de Apiarios • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route('apicola.admin.apiarios.index') }}">Apiarios</a>
@@ -39,7 +39,7 @@
         </div>
 
         <div class="ap-metric-card border-amber">
-            <div class="ap-metric-card-title">COLMENAS ASOCIADAS</div>
+            <div class="ap-metric-card-title">COLMENAS EN USO</div>
             <div class="ap-metric-card-num" id="metricColmenas">{{ $metrics['colmenas'] ?? 0 }}</div>
             <div class="ap-metric-card-sub">Cálculo automático</div>
         </div>
@@ -49,7 +49,7 @@
     <div class="ap-list-section">
         <div class="ap-list-top-bar">
             <h2 class="ap-list-title">Listado de apiarios</h2>
-            <p class="ap-list-desc">El número de colmenas se calcula a partir de las colmenas registradas.</p>
+            <p class="ap-list-desc">Se cuentan las colmenas en uso (las inactivas no).</p>
         </div>
 
         <!-- Fila de Controles: Búsqueda, Filtro y Botones -->
@@ -85,7 +85,7 @@
                             <th>NOMBRE</th>
                             <th>RESPONSABLE</th>
                             <th>UBICACIÓN</th>
-                            <th>COLMENAS</th>
+                            <th>COLMENAS EN USO</th>
                             <th>ESTADO</th>
                             <th style="text-align: center;">ACCIONES</th>
                         </tr>
@@ -124,7 +124,7 @@
                     <!-- 1. Nombre -->
                     <div class="ap-form-field">
                         <label class="ap-field-label" for="modalApiarioNombre">NOMBRE DEL APIARIO</label>
-                        <input type="text" id="modalApiarioNombre" class="ap-field-input" placeholder="Ej: Apiario La Angostura" oninput="validarTextoSinNumeros(this, 'errorNumeroNombre'); updateModalMarkerLabel();" required>
+                        <input data-solo-letras type="text" id="modalApiarioNombre" class="ap-field-input" placeholder="Ej: Apiario La Angostura" oninput="validarTextoSinNumeros(this, 'errorNumeroNombre'); updateModalMarkerLabel();" required>
                         <span id="errorNumeroNombre" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;">
                             <i class="fas fa-circle-exclamation"></i> Nombre inválido: no se permiten números, solo texto.
                         </span>
@@ -142,7 +142,7 @@
 
                     <!-- 4. Colmenas Asociadas -->
                     <div class="ap-form-field">
-                        <label class="ap-field-label" id="modalApiarioColmenasLabel" for="modalApiarioColmenas">COLMENAS ASOCIADAS</label>
+                        <label class="ap-field-label" id="modalApiarioColmenasLabel" for="modalApiarioColmenas">COLMENAS EN USO</label>
                         <input type="number" id="modalApiarioColmenas" class="ap-field-input" min="0" value="0" readonly style="background-color: #f8fafc; cursor: not-allowed;" title="El conteo de colmenas se calcula automáticamente">
                         <p class="ap-field-hint" style="font-size:0.75rem; color:#64748b; margin-top:3px;">
                             <i class="fas fa-info-circle"></i> Las colmenas se asocian y gestionan desde el módulo de <strong>Colmenas</strong>; para pasarlas a otro apiario usa el botón <strong>Traslados</strong> de ese módulo.
@@ -236,7 +236,7 @@
                     </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
                         <div>
-                            <span class="ap-field-label">COLMENAS REGISTRADAS</span>
+                            <span class="ap-field-label">COLMENAS EN USO</span>
                             <strong id="detailModalColmenas" style="font-size:1.25rem; color:#059669;">-</strong>
                         </div>
                         <div>
@@ -246,7 +246,6 @@
                     </div>
                 </div>
 
-                <p id="detailModalNotas" style="font-size:0.85rem; color:#475569; line-height:1.5; margin-bottom:1rem;"></p>
 
                 <div class="ap-modal-footer" style="padding:0; border:none;">
                     <button type="button" class="ap-btn-modal-cancel" onclick="closeDetailModal()">Cerrar</button>

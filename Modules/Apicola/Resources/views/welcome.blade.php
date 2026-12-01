@@ -6,10 +6,10 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
 
-    <title>Unidad Apícola SENA - Centro de Formación Agroindustrial La Angostura</title>
+    <title>Unidad Apícola - Centro de Formación Agroindustrial La Angostura</title>
     <meta name="description" content="Formación, investigación y desarrollo para una apicultura sostenible. Unidad Apícola del SENA - Centro de Formación Agroindustrial La Angostura.">
     <meta name="keywords" content="apicultura, SENA, abejas, miel, formación, apiarios, sostenibilidad">
-    <meta name="author" content="SENA - Unidad Apícola">
+    <meta name="author" content="Unidad Apícola">
     <link rel="icon" type="image/png" href="{{ asset('modules/apicola/img/logo.png') }}?v={{ time() }}">
 
     {{-- Google Fonts: Tipografía oficial ERP SENA Empresa --}}
@@ -30,16 +30,9 @@
     {{-- ==================== NAVBAR ==================== --}}
     <nav class="ap-navbar" id="apNavbar">
         <a href="{{ route('apicola.welcome') }}" class="ap-navbar-brand">
-            {{-- SENA Logo SVG --}}
-            <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="50" cy="50" r="48" fill="#1a5c2a" stroke="#ffffff" stroke-width="2"/>
-                <text x="50" y="42" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800" font-family="Inter, sans-serif">SENA</text>
-                <path d="M30 55 Q50 70 70 55" stroke="#f9a825" stroke-width="3" fill="none" stroke-linecap="round"/>
-                <circle cx="50" cy="65" r="3" fill="#f9a825"/>
-            </svg>
+            <img src="{{ asset('modules/apicola/img/bee_mascot.jpg') }}" alt="Unidad Apícola" style="width: 44px; height: 44px; object-fit: contain; border-radius: 12px; border: 2px solid #fbbf24; background: #ffffff;">
             <span class="brand-text">
                 Unidad Apícola
-                <span class="brand-icon">🐝</span>
             </span>
         </a>
 
@@ -79,8 +72,8 @@
                 </div>
 
                 <h1 class="ap-hero-title">
-                    <span>Unidad Apícola</span>
-                    <span>SENA</span>
+                    <span>Unidad</span>
+                    <span>Apícola</span>
                 </h1>
 
                 <p class="ap-hero-subtitle">
@@ -184,7 +177,7 @@
                     $apTxt = $nAp === 1 ? 'un apiario' : (($palabras[$nAp] ?? $nAp) . ' apiarios');
                     $colTxt = $nCol . ($nCol === 1 ? ' colmena' : ' colmenas');
                 @endphp
-                <p>Manejo y control técnico de {{ $colTxt }}{{ $nAp > 1 ? ' en ' . $apTxt : '' }} a cargo del apicultor Sergio Barrera.</p>
+                <p>Manejo y control técnico de {{ $colTxt }}{{ $nAp > 1 ? ' en ' . $apTxt : '' }}.</p>
             </div>
 
             {{-- Feature 2: Producción de Miel --}}
@@ -244,7 +237,7 @@
                 <!-- Etiquetas superiores -->
                 <div class="ap-detail-top-tags">
                     <span class="ap-badge-pedagogico">
-                        <i class="fas fa-certificate"></i> Formación Apícola SENA
+                        <i class="fas fa-certificate"></i> Formación · Unidad Apícola
                     </span>
                     <span class="ap-topic-badge" id="apDetailBadge">
                         <i class="fas fa-info-circle"></i> Módulo Pedagógico

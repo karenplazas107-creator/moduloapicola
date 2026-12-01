@@ -10,15 +10,6 @@
         }
     }
 
-    .inv-header-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2rem;
-        flex-wrap: wrap;
-        gap: 1.25rem;
-        animation: apFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
-    }
     .inv-subtitle-tag {
         font-family: var(--ap-font-main);
         font-size: 0.72rem;
@@ -31,15 +22,6 @@
         text-transform: uppercase;
         display: inline-block;
         margin-bottom: 4px;
-    }
-    .inv-main-title {
-        font-family: var(--ap-font-display, 'Nunito', 'Open Sans', sans-serif);
-        font-size: 2.15rem;
-        font-weight: 800;
-        color: #0f172a;
-        line-height: 1.15;
-        letter-spacing: -0.03em;
-        margin: 0;
     }
     .inv-user-chip {
         display: flex;
@@ -112,15 +94,17 @@
         transform: translateY(-3px);
         box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.08);
     }
-    .inv-metric-card.border-green {
-        border-left: 5px solid #059669;
+    .inv-metric-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
     }
-    .inv-metric-card.border-amber {
-        border-left: 5px solid #f59e0b;
-    }
-    .inv-metric-card.border-red {
-        border-left: 5px solid #ef4444;
-    }
+    .inv-metric-card.border-green::before { background: linear-gradient(90deg, #059669, #34d399); }
+    .inv-metric-card.border-amber::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .inv-metric-card.border-red::before { background: linear-gradient(90deg, #ef4444, #f87171); }
     .inv-metric-title {
         font-size: 0.72rem;
         font-weight: 800;
@@ -417,7 +401,7 @@
     /* Toggle Pills para TIPO (Herramienta / Insumo) */
     .tipo-pill-group {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: 1fr 1fr 1fr;
         gap: 12px;
         margin-bottom: 1.25rem;
     }
@@ -438,6 +422,11 @@
         border-color: #059669;
         color: #059669;
         font-weight: 700;
+    }
+
+    .tipo-pill-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
     }
 
     /* Selects e Inputs en Modal */
@@ -463,6 +452,12 @@
         -moz-appearance: none;
         appearance: none;
         cursor: pointer;
+    }
+    .ap-form-control:disabled,
+    select.ap-form-control:disabled {
+        background-color: #f1f5f9;
+        color: #64748b;
+        cursor: not-allowed;
     }
     .ap-field-note {
         font-size: 0.78rem;

@@ -3,7 +3,7 @@
     const cfg = window.AlimentacionConfig || {};
     let alimentaciones = cfg.alimentacionesList || [];
     let insumos = cfg.insumos || [];
-    let otrosAlimentos = cfg.otrosAlimentos || [];
+    let nuevoAlimento = null;   // alimento que aún no está en el inventario (se agrega al guardar)
     let activeColmena = cfg.selected || '';
     const soloRegistro = !!cfg.soloRegistro;   // el aprendiz solo consulta y registra
 
@@ -15,6 +15,12 @@
     const fmt = (n) => { const v = parseFloat(n); return isNaN(v) ? '0' : v.toLocaleString('es-CO', { maximumFractionDigits: 3 }); };
     const aviso = (icon, title, text) => Swal.fire({ icon, title, text, confirmButtonColor: '#286043' });
     const toast = (msg) => { if (typeof window.showToast === 'function') window.showToast(msg); };
+
+    // Después de gastar o devolver alimento: aviso si quedó poco y campana al día
+    function avisarStock(result) {
+        window.apRefrescarCampana?.();
+        window.apAvisarStock?.(result.avisos, soloRegistro ? 'Avísale al apicultor.' : '');
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
         renderTabla();
@@ -201,9 +207,9 @@
                 + insumos.map(i => `<option value="inv:${i.id}" data-unidad="${esc(i.unidad)}" data-stock="${i.stock}">${esc(i.nombre)} — disponible ${fmt(i.stock)} ${esc(i.unidad)}</option>`).join('')
                 + '</optgroup>';
         }
-        if (otrosAlimentos.length) {
-            html += '<optgroup label="Otros alimentos (no se descuenta del inventario)">'
-                + otrosAlimentos.map(o => `<option value="otro:${esc(o.nombre)}" data-unidad="${esc(o.unidad)}">${esc(o.nombre)} (${esc(o.unidad)})</option>`).join('')
+        if (nuevoAlimento) {
+            html += '<optgroup label="Nuevo (se agrega al inventario)">'
+                + `<option value="nuevo" data-unidad="${esc(nuevoAlimento.unidad)}" data-stock="${nuevoAlimento.disponible}">${esc(nuevoAlimento.nombre)} — disponible ${fmt(nuevoAlimento.disponible)} ${esc(nuevoAlimento.unidad)}</option>`
                 + '</optgroup>';
         }
         html += '<option value="__nuevo__" style="color:#047857; font-weight:700;">➕ Registrar otro alimento...</option>';
@@ -219,7 +225,7 @@
         return {
             valor: sel.value,
             inventarioId: sel.value.startsWith('inv:') ? parseInt(sel.value.slice(4)) : null,
-            nombre: sel.value.startsWith('otro:') ? sel.value.slice(5) : opt.textContent.split(' — ')[0],
+            nombre: sel.value === 'nuevo' && nuevoAlimento ? nuevoAlimento.nombre : opt.textContent.split(' — ')[0],
             unidad: opt.dataset.unidad || 'unidad',
             stock: opt.dataset.stock !== undefined ? parseFloat(opt.dataset.stock) : null
         };
@@ -231,6 +237,8 @@
             caja.style.display = 'block';
             const input = document.getElementById('aliNuevoNombre');
             input.value = '';
+            document.getElementById('aliNuevoDisponible').value = '';
+            document.getElementById('aliNuevoMinimo').value = '';
             input.focus();
         } else {
             caja.style.display = 'none';
@@ -250,14 +258,38 @@
             return false;
         }
 
-        // Si ya existe en el inventario o en la lista de otros alimentos, se usa ese
+        // Si ya está en el inventario con existencias, se usa ese
         const enInventario = insumos.find(i => i.nombre.toLowerCase() === nombre.toLowerCase());
         if (enInventario) {
             construirOpcionesAlimento(`inv:${enInventario.id}`);
+            toast(`"${enInventario.nombre}" ya está en el inventario: se usará ese.`);
         } else {
-            const existente = otrosAlimentos.find(o => o.nombre.toLowerCase() === nombre.toLowerCase());
-            if (!existente) otrosAlimentos.push({ nombre, unidad });
-            construirOpcionesAlimento(`otro:${existente ? existente.nombre : nombre}`);
+            const campo = document.getElementById('aliNuevoDisponible');
+            const disponible = parseFloat(campo.value);
+            if (!disponible || disponible <= 0) {
+                aviso('warning', 'Cantidad disponible', 'Indica cuánto hay disponible de este alimento.');
+                campo.focus();
+                return false;
+            }
+            if (!admiteDecimales(unidad) && disponible % 1 !== 0) {
+                aviso('warning', 'Cantidad inválida', `Este alimento se cuenta en piezas enteras (${unidad}); usa números sin decimales.`);
+                campo.focus();
+                return false;
+            }
+            const campoMinimo = document.getElementById('aliNuevoMinimo');
+            const minimo = parseFloat(campoMinimo.value);
+            if (!minimo || minimo <= 0) {
+                aviso('warning', 'Stock mínimo', 'Indica el stock mínimo: cuando quede esa cantidad o menos, el sistema avisa.');
+                campoMinimo.focus();
+                return false;
+            }
+            if (!admiteDecimales(unidad) && minimo % 1 !== 0) {
+                aviso('warning', 'Stock mínimo inválido', `Este alimento se cuenta en piezas enteras (${unidad}); usa números sin decimales.`);
+                campoMinimo.focus();
+                return false;
+            }
+            nuevoAlimento = { nombre, unidad, disponible, minimo };
+            construirOpcionesAlimento('nuevo');
         }
         document.getElementById('aliNuevoAlimento').style.display = 'none';
         actualizarAyudaCantidad();
@@ -287,15 +319,25 @@
         const cant = parseFloat(input.value) || 0;
         const partes = [];
         let clase = 'ali-hint';
-        if (alimento.inventarioId) {
-            partes.push(`Disponible en inventario: ${fmt(alimento.stock)} ${alimento.unidad}. Se descontará al guardar.`);
-            clase = 'ali-hint ok';
-            if (cant > alimento.stock) { partes.push('La cantidad supera lo disponible.'); clase = 'ali-hint warn'; }
-        } else {
-            partes.push('Este alimento no está en el inventario: no se descuenta nada.');
-            clase = 'ali-hint warn';
+        partes.push(alimento.inventarioId
+            ? `Disponible en inventario: ${fmt(alimento.stock)} ${alimento.unidad}. Se descontará al guardar.`
+            : `Se agregará al inventario con ${fmt(alimento.stock)} ${alimento.unidad} y se descontará lo que uses.`);
+        clase = 'ali-hint ok';
+        if (cant > alimento.stock) { partes.push('La cantidad supera lo disponible.'); clase = 'ali-hint warn'; }
+        if (n > 1 && cant > 0) {
+            if (admiteDecimales(alimento.unidad)) {
+                partes.push(`Reparto: ${fmt(cant / n)} ${alimento.unidad} por colmena (${n} colmenas).`);
+            } else if (cant < n) {
+                partes.push(`Se cuenta en piezas enteras: la cantidad debe alcanzar al menos una por colmena (${n}).`);
+                clase = 'ali-hint warn';
+            } else {
+                // Piezas enteras: las que sobran van de a una a las primeras colmenas
+                const base = Math.floor(cant / n), sobran = Math.round(cant % n);
+                partes.push(sobran
+                    ? `Reparto en piezas enteras: ${sobran} ${sobran === 1 ? 'colmena recibe' : 'colmenas reciben'} ${base + 1} y ${n - sobran} ${n - sobran === 1 ? 'recibe' : 'reciben'} ${base}.`
+                    : `Reparto: ${base} ${alimento.unidad} por colmena (${n} colmenas).`);
+            }
         }
-        if (n > 1 && cant > 0) partes.push(`Reparto: ${fmt(cant / n)} ${alimento.unidad} por colmena (${n} colmenas).`);
         hint.className = clase;
         hint.textContent = partes.join(' ');
     }
@@ -319,9 +361,10 @@
             actualizarAyudaCantidad();
         }
 
+        nuevoAlimento = null;
         construirOpcionesAlimento('');
         document.getElementById('aliNuevoAlimento').style.display = 'none';
-        document.getElementById('aliFecha').value = new Date().toISOString().split('T')[0];
+        document.getElementById('aliFecha').value = hoyLocal();
         document.getElementById('aliCantidad').value = '';
 
         actualizarAyudaCantidad();
@@ -364,7 +407,11 @@
             aviso('warning', 'Cantidad inválida', `Este alimento se cuenta en piezas enteras (${alimento.unidad}); usa números sin decimales.`);
             return;
         }
-        if (alimento.inventarioId && cantidad > alimento.stock) {
+        if (!admiteDecimales(alimento.unidad) && cantidad < colmenas.length) {
+            aviso('warning', 'Cantidad insuficiente', `Se cuenta en piezas enteras: se necesita al menos una por colmena (${colmenas.length}).`);
+            return;
+        }
+        if (cantidad > alimento.stock) {
             aviso('error', 'No alcanza el inventario', `Solo hay ${fmt(alimento.stock)} ${alimento.unidad} de "${alimento.nombre}" disponibles.`);
             return;
         }
@@ -375,6 +422,8 @@
             inventario_id: alimento.inventarioId,
             insumo_nuevo: alimento.inventarioId ? null : alimento.nombre,
             unidad: alimento.inventarioId ? null : alimento.unidad,
+            disponible: alimento.inventarioId ? null : alimento.stock,
+            stock_minimo: alimento.inventarioId ? null : nuevoAlimento?.minimo,
             cantidad,
             observaciones: document.getElementById('aliObs').value.trim()
         };
@@ -402,9 +451,15 @@
             if (Array.isArray(result.insumos)) insumos = result.insumos;
 
             closeAlimentacionModal();
+            if (activeColmena && !(result.data.colmenas || []).includes(activeColmena)) {
+                const selector = document.getElementById('selectChangeColmena');
+                if (selector) selector.value = '';
+                changeActiveColmena('');
+            }
             renderTabla();
             updateMetrics();
             toast(result.message);
+            avisarStock(result);
         } catch (err) {
             aviso('error', 'No se pudo guardar', err.message);
         } finally {
@@ -469,6 +524,7 @@
             renderTabla();
             updateMetrics();
             toast(result.message);
+            avisarStock(result);
         } catch (err) {
             aviso('error', 'No se pudo desactivar', err.message);
         }
@@ -479,7 +535,7 @@
         if (!a) return;
         if (a.estado !== 'Inactiva') return desactivarAlimentacion(id);
 
-        if (!confirm(`¿Activar de nuevo la alimentación "${a.regNumber}"?` + (a.descuenta ? ' Se volverá a descontar el insumo del inventario.' : ''))) return;
+        if (!(await apConfirmar('¿Activar de nuevo la alimentación?', `${a.regNumber}.` + (a.descuenta ? ' Se volverá a descontar el alimento del inventario.' : ''), 'Sí, activar'))) return;
         try {
             const result = await enviarEstado(`${cfg.baseUrl}/${id}/toggle-status`, 'POST', null);
             a.estado = result.nuevo_estado || 'Activa';
@@ -487,6 +543,7 @@
             renderTabla();
             updateMetrics();
             toast(result.message);
+            avisarStock(result);
         } catch (err) {
             aviso('error', 'No se pudo activar', err.message);
         }

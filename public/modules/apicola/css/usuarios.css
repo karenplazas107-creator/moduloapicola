@@ -1,16 +1,6 @@
 /* Estilos para el módulo de Usuarios */
-    .ap-metric-card.border-green {
-        border-left: 4px solid #059669;
-    }
-    .ap-metric-card.border-amber {
-        border-left: 4px solid #f59e0b;
-    }
-    .ap-metric-card.border-sky {
-        border-left: 4px solid #0284c7;
-    }
-    .ap-metric-card.border-teal {
-        border-left: 4px solid #0d9488;
-    }
+    /* Los demás colores vienen del diseño general; aquí solo el azul */
+    .ap-metric-card.border-sky::before { background: linear-gradient(90deg, #0284c7, #38bdf8); }
     .ap-metric-card-title {
         font-size: 0.72rem;
         font-weight: 800;

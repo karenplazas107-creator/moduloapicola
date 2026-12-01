@@ -85,40 +85,34 @@ class ColmenaController extends Controller
         $validated = $request->validate([
             'code' => ['required', 'string', 'regex:' . self::FORMATO_CODIGO, 'unique:apicola_colmenas,code'],
             'apiario_name' => 'required|string|max:150',
-            'tipo_abeja' => 'nullable|string|max:150',
-            'installation_date' => 'required|date',
-            'last_visit_date' => 'nullable|date',
+            'tipo_abeja' => ['nullable', 'string', 'max:150', 'not_regex:/\d/'],
+            'installation_date' => 'required|date|before_or_equal:today',
             'status' => 'required|in:Activa,En revisión,Inactiva',
-            'notes' => 'nullable|string',
+            'notes' => 'nullable|string|max:500',
         ], [
             'code.regex' => self::MENSAJE_CODIGO,
+            'tipo_abeja.not_regex' => 'El tipo de abeja no puede contener números.',
+            'installation_date.before_or_equal' => 'La fecha de instalación no puede ser futura.',
             'code.unique' => 'Ya existe una colmena o núcleo con ese código.',
         ]);
 
         // El responsable es siempre la cuenta que registra la colmena
         $validated['responsable'] = Responsable::delUsuario();
-
-        if (empty($validated['last_visit_date'])) {
-            $validated['last_visit_date'] = $validated['installation_date'];
-        }
+        $validated['last_visit_date'] = $validated['installation_date'];
 
         if (empty($validated['tipo_abeja'])) {
             $validated['tipo_abeja'] = 'Apis mellifera';
         }
 
-        $apiario = Apiario::where('nombre_apiario', trim($validated['apiario_name']))
-            ->orWhere('id_apiarios', $request->input('apiario_id'))
-            ->first();
-        if ($apiario) {
-            $validated['apiario_id'] = $apiario->id_apiarios;
-            $validated['apiario_name'] = $apiario->nombre_apiario;
-        } else {
-            $defaultAp = Apiario::first();
-            if ($defaultAp) {
-                $validated['apiario_id'] = $defaultAp->id_apiarios;
-                $validated['apiario_name'] = $defaultAp->nombre_apiario;
-            }
+        $apiario = Apiario::where('nombre_apiario', trim($validated['apiario_name']))->first();
+        if (!$apiario) {
+            return response()->json(['success' => false, 'message' => 'El apiario seleccionado no existe.'], 422);
         }
+        if ($apiario->estado === 'Inactivo') {
+            return response()->json(['success' => false, 'message' => "El apiario \"{$apiario->nombre_apiario}\" está desactivado: elige un apiario activo."], 422);
+        }
+        $validated['apiario_id'] = $apiario->id_apiarios;
+        $validated['apiario_name'] = $apiario->nombre_apiario;
 
         $colmena = Colmena::create($validated);
         $this->syncToColmenasTable($colmena);
@@ -149,15 +143,6 @@ class ColmenaController extends Controller
     }
 
     /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit($id)
-    {
-        $colmena = Colmena::findOrFail($id);
-        return response()->json($colmena);
-    }
-
-    /**
      * Update the specified resource in storage.
      */
     public function update(Request $request, $id)
@@ -170,15 +155,37 @@ class ColmenaController extends Controller
         $validated = $request->validate([
             'code' => ['required', 'string', 'regex:' . self::FORMATO_CODIGO, 'unique:apicola_colmenas,code,' . $colmena->id],
             'apiario_name' => 'required|string|max:150',
-            'tipo_abeja' => 'nullable|string|max:150',
-            'installation_date' => 'required|date',
-            'last_visit_date' => 'nullable|date',
+            'tipo_abeja' => ['nullable', 'string', 'max:150', 'not_regex:/\d/'],
+            'installation_date' => 'required|date|before_or_equal:today',
             'status' => 'required|in:Activa,En revisión,Inactiva',
-            'notes' => 'nullable|string',
+            'notes' => 'nullable|string|max:500',
         ], [
             'code.regex' => self::MENSAJE_CODIGO,
+            'tipo_abeja.not_regex' => 'El tipo de abeja no puede contener números.',
+            'installation_date.before_or_equal' => 'La fecha de instalación no puede ser futura.',
             'code.unique' => 'Ya existe una colmena o núcleo con ese código.',
         ]);
+
+        // La instalación no puede quedar después de lo que ya se registró en la colmena
+        $instalacionNueva = substr((string) $validated['installation_date'], 0, 10);
+        if ($instalacionNueva !== $colmena->installation_date?->format('Y-m-d')) {
+            $primera = $colmena->primeraFechaRegistrada();
+            if ($primera && $instalacionNueva > $primera->format('Y-m-d')) {
+                $mensaje = "La colmena {$colmena->code} tiene registros desde el {$primera->format('d/m/Y')}: la instalación no puede ser posterior a esa fecha.";
+
+                return response()->json(['success' => false, 'message' => $mensaje], 422);
+            }
+        }
+
+        // El apiario solo cambia con un traslado (así queda en el historial)
+        if (trim($validated['apiario_name']) !== trim((string) $colmena->apiario_name)) {
+            return response()->json(['success' => false, 'message' => 'El apiario no se cambia al editar: usa el botón "Traslados".'], 422);
+        }
+        unset($validated['apiario_name']);
+
+        if ($colmena->status === 'Inactiva' && $validated['status'] !== 'Inactiva' && ($bloqueo = $this->bloqueoReactivacion($colmena))) {
+            return response()->json(['success' => false, 'message' => $bloqueo], 422);
+        }
 
         // Al editar se conserva el responsable original
         $validated['responsable'] = $colmena->responsable ?: Responsable::delUsuario();
@@ -188,20 +195,8 @@ class ColmenaController extends Controller
             ? MotivoBaja::exigir($request)
             : null;
 
-        if (empty($validated['last_visit_date'])) {
-            $validated['last_visit_date'] = $colmena->last_visit_date ?? $validated['installation_date'];
-        }
-
         if (empty($validated['tipo_abeja'])) {
             $validated['tipo_abeja'] = $colmena->tipo_abeja ?? 'Apis mellifera';
-        }
-
-        $apiario = Apiario::where('nombre_apiario', trim($validated['apiario_name']))
-            ->orWhere('id_apiarios', $request->input('apiario_id'))
-            ->first();
-        if ($apiario) {
-            $validated['apiario_id'] = $apiario->id_apiarios;
-            $validated['apiario_name'] = $apiario->nombre_apiario;
         }
 
         $colmena->update($validated);
@@ -211,6 +206,8 @@ class ColmenaController extends Controller
             \Illuminate\Support\Facades\DB::table('colmenas')->where('codigo', $codigoAnterior)->update(['codigo' => $colmena->code]);
         }
         $this->syncToColmenasTable($colmena);
+        Colmena::recalcularUltimaVisita($colmena->code);
+        $colmena->refresh();
         if ($motivoBaja) {
             MotivoBaja::registrar('colmena', $colmena->id, $colmena->code, 'desactivar', $motivoBaja);
         }
@@ -235,6 +232,10 @@ class ColmenaController extends Controller
 
         // Para desactivar es obligatorio indicar el motivo
         $motivo = $colmena->status !== 'Inactiva' ? MotivoBaja::exigir($request) : null;
+
+        if ($colmena->status === 'Inactiva' && ($bloqueo = $this->bloqueoReactivacion($colmena))) {
+            return response()->json(['success' => false, 'message' => $bloqueo], 422);
+        }
 
         $colmena->status = ($colmena->status === 'Inactiva') ? 'Activa' : 'Inactiva';
         $colmena->save();
@@ -272,6 +273,16 @@ class ColmenaController extends Controller
         }
 
         return redirect()->back()->with('success', "Colmena {$code} desactivada con éxito.");
+    }
+
+    /** Una colmena no se reactiva mientras su apiario esté desactivado. */
+    private function bloqueoReactivacion(Colmena $colmena): ?string
+    {
+        $apiario = $colmena->apiario;
+
+        return $apiario && $apiario->estado === 'Inactivo'
+            ? "El apiario \"{$apiario->nombre_apiario}\" está desactivado: actívalo o traslada la colmena antes de reactivarla."
+            : null;
     }
 
     /**

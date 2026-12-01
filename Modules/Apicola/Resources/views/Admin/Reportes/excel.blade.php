@@ -136,7 +136,7 @@
 <body>
 
 @php
-    $totalCols = ($tipo === 'inventario') ? 9 : (($tipo === 'bajas') ? 6 : 7);
+    $totalCols = ($tipo === 'inventario') ? 9 : (in_array($tipo, ['bajas', 'alimentacion']) ? 6 : 7);
 @endphp
 
 <table style="border-collapse: collapse; width: 100%;">
@@ -151,19 +151,19 @@
     <tr>
         <td colspan="{{ $totalCols }}" class="header-sub">
             @if($tipo === 'miel')
-                SENA APÍCOLA - REPORTE OFICIAL DE PRODUCCIÓN DE MIEL
+                UNIDAD APÍCOLA - REPORTE OFICIAL DE PRODUCCIÓN DE MIEL
             @elseif($tipo === 'inspeccion')
-                SENA APÍCOLA - REPORTE OFICIAL DE INSPECCIONES DE COLMENAS
+                UNIDAD APÍCOLA - REPORTE OFICIAL DE INSPECCIONES DE COLMENAS
             @elseif($tipo === 'traslados')
-                SENA APÍCOLA - REPORTE OFICIAL DE TRASLADOS DE COLMENAS ENTRE APIARIOS
+                UNIDAD APÍCOLA - REPORTE OFICIAL DE TRASLADOS DE COLMENAS ENTRE APIARIOS
             @elseif($tipo === 'alimentacion')
-                SENA APÍCOLA - REPORTE OFICIAL DE ALIMENTACIÓN DE COLMENAS
+                UNIDAD APÍCOLA - REPORTE OFICIAL DE ALIMENTACIÓN DE COLMENAS
             @elseif($tipo === 'colmenas')
-                SENA APÍCOLA - REPORTE OFICIAL DE ESTADO DE COLMENAS
+                UNIDAD APÍCOLA - REPORTE OFICIAL DE ESTADO DE COLMENAS
             @elseif($tipo === 'bajas')
-                SENA APÍCOLA - HISTORIAL DE BAJAS (DESACTIVACIONES Y ELIMINACIONES)
+                UNIDAD APÍCOLA - HISTORIAL DE BAJAS (DESACTIVACIONES Y ELIMINACIONES)
             @else
-                SENA APÍCOLA - REPORTE OFICIAL DE INVENTARIO
+                UNIDAD APÍCOLA - REPORTE OFICIAL DE INVENTARIO
             @endif
         </td>
     </tr>
@@ -173,8 +173,14 @@
 
     <!-- 4. Metadatos -->
     <tr>
-        <td class="meta-label">Período:</td>
-        <td colspan="{{ $totalCols - 1 }}" class="meta-val">{{ $desde }} al {{ $hasta }}</td>
+        @if(in_array($tipo, ['colmenas', 'inventario']))
+            {{-- Estos reportes muestran cómo está todo hoy: no dependen de un período --}}
+            <td class="meta-label">Corte:</td>
+            <td colspan="{{ $totalCols - 1 }}" class="meta-val">{{ now()->format('d/m/Y') }}</td>
+        @else
+            <td class="meta-label">Período:</td>
+            <td colspan="{{ $totalCols - 1 }}" class="meta-val">{{ $desde }} al {{ $hasta }}</td>
+        @endif
     </tr>
     <tr>
         <td class="meta-label">Generado por:</td>
@@ -335,7 +341,6 @@
             <th class="th-col" style="width: 110px;">Colmena</th>
             <th class="th-col" style="width: 220px;">Alimento</th>
             <th class="th-col" style="width: 140px;">Cantidad</th>
-            <th class="th-col" style="width: 150px;">Origen</th>
             <th class="th-col" style="width: 180px;">Responsable</th>
         </tr>
 
@@ -346,12 +351,11 @@
                 <td class="td-cell td-center">{{ $row['colmena'] ?? '' }}</td>
                 <td class="td-cell td-left">{{ $row['alimento'] ?? '' }}</td>
                 <td class="td-cell td-right">{{ rtrim(rtrim(number_format((float)($row['cantidad'] ?? 0), 3, ',', '.'), '0'), ',') }} {{ $row['unidad'] ?? '' }}</td>
-                <td class="td-cell td-center">{{ $row['origen'] ?? '' }}</td>
                 <td class="td-cell td-left">{{ strtoupper($row['responsable'] ?? '') }}</td>
             </tr>
         @empty
             <tr>
-                <td colspan="7" class="td-cell td-center" style="font-style: italic; color: #757575;">
+                <td colspan="6" class="td-cell td-center" style="font-style: italic; color: #757575;">
                     No se encontraron alimentaciones para los filtros aplicados.
                 </td>
             </tr>
@@ -360,7 +364,7 @@
         @for($i = count($data); $i < 6; $i++)
             <tr>
                 <td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td>
-                <td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td>
+                <td class="td-cell">&nbsp;</td><td class="td-cell">&nbsp;</td>
             </tr>
         @endfor
 
@@ -487,8 +491,8 @@
                 <td class="td-cell td-left">{{ $row['nombre'] ?? '' }}</td>
                 <td class="td-cell td-center">{{ $row['categoria'] ?? '' }}</td>
                 <td class="td-cell td-left">{{ $row['bodega'] ?? '' }}</td>
-                <td class="td-cell td-center" style="mso-number-format: '0';">{{ $row['cantidad'] ?? 0 }}</td>
-                <td class="td-cell td-center" style="mso-number-format: '0';">{{ $row['stock_minimo'] ?? 0 }}</td>
+                <td class="td-cell td-center" style="mso-number-format: '\@';">{{ rtrim(rtrim(number_format((float)($row['cantidad'] ?? 0), 3, ',', '.'), '0'), ',') }}</td>
+                <td class="td-cell td-center" style="mso-number-format: '\@';">{{ rtrim(rtrim(number_format((float)($row['stock_minimo'] ?? 0), 3, ',', '.'), '0'), ',') }}</td>
                 <td class="td-cell td-center">{{ $row['unidad'] ?? 'Unidad' }}</td>
                 <td class="td-cell td-left">{{ strtoupper($row['responsable'] ?? '') }}</td>
                 <td class="td-cell {{ $badgeClass }}">{{ ucfirst($row['estado'] ?? 'Disponible') }}</td>
@@ -520,8 +524,8 @@
             <td></td>
             <td></td>
             <td></td>
-            <td class="td-center" style="font-weight: bold; mso-number-format: '0';">{{ array_sum(array_column($data, 'cantidad')) }}</td>
-            <td class="td-center" style="font-weight: bold; mso-number-format: '0';">{{ array_sum(array_column($data, 'stock_minimo')) }}</td>
+            <td></td>
+            <td></td>
             <td></td>
             <td></td>
             <td></td>
@@ -540,7 +544,7 @@
 
     @if($tipo === 'miel')
         <tr>
-            <td class="td-resumen-label">Total de colmenas registradas</td>
+            <td class="td-resumen-label">Colmenas con producción</td>
             <td class="td-resumen-val" style="mso-number-format: '0';">{{ $totalColmenas }}</td>
             <td colspan="{{ $totalCols - 2 }}"></td>
         </tr>
@@ -667,13 +671,8 @@
             <td colspan="{{ $totalCols - 2 }}"></td>
         </tr>
         <tr>
-            <td class="td-resumen-label">Total unidades en stock</td>
-            <td class="td-resumen-val" style="mso-number-format: '0';">{{ array_sum(array_column($data, 'cantidad')) }}</td>
-            <td colspan="{{ $totalCols - 2 }}"></td>
-        </tr>
-        <tr>
             <td class="td-resumen-label">Elementos con stock bajo / agotado</td>
-            <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_filter($data, fn($r) => ($r['cantidad'] ?? 0) <= ($r['stock_minimo'] ?? 0))) }}</td>
+            <td class="td-resumen-val" style="mso-number-format: '0';">{{ count(array_filter($data, fn($r) => ($r['estado'] ?? '') !== 'Inactivo' && ($r['cantidad'] ?? 0) <= ($r['stock_minimo'] ?? 0))) }}</td>
             <td colspan="{{ $totalCols - 2 }}"></td>
         </tr>
         <tr>

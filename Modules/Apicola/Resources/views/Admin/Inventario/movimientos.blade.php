@@ -1,6 +1,6 @@
 @extends('apicola::Admin.layout')
 
-@section('title', 'Movimientos de Inventario • SENA APÍCOLA')
+@section('title', 'Movimientos de Inventario • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route('apicola.admin.inventario.index') }}">Inventario</a>
@@ -21,27 +21,10 @@
 
 @section('content')
 
-    <!-- =========================================================================
-         CABECERA SUPERIOR: MARCA SENA Y ESLOGAN APÍCOLA
-         ========================================================================= -->
-    <div class="mov-top-header">
-        <div class="mov-top-brand">
-            <div class="mov-top-logo">
-                <img src="{{ asset('apicola-assets/assets/img/logo-apicola-honeycomb.png') }}" 
-                     alt="SENA Apícola" 
-                     onerror="this.onerror=null; this.src='{{ asset('modules/apicola/img/logo.png') }}';">
-            </div>
-            <div>
-                <div class="mov-top-brand-title">Unidad Apícola SENA</div>
-                <div class="mov-top-brand-sub">Sistema de Inventario</div>
-            </div>
-        </div>
-
-        <div class="mov-slogan-pill">
-            <span>Cuidamos nuestras abejas, cuidamos el futuro</span>
-            <img src="{{ asset('modules/apicola/img/bee_mascot.jpg') }}?v={{ time() }}" 
-                 alt="Abeja SENA" 
-                 onerror="this.onerror=null; this.src='{{ asset('modules/apicola/img/logo.png') }}?v={{ time() }}';">
+    <div class="ap-view-header-row">
+        <div>
+            <span class="ap-view-subtitle-tag">INVENTARIO</span>
+            <h1 class="ap-view-main-title">Movimientos de inventario</h1>
         </div>
     </div>
 
@@ -105,7 +88,7 @@
                                     <option value="__nueva__">+ Registrar nueva bodega...</option>
                                 </select>
                                 <div id="seccionNuevaBodegaWrap" style="display: none; margin-top: 6px;">
-                                    <input type="text" id="inputNombreNuevaBodega" class="mov-input-ctrl" placeholder="Nombre de la nueva bodega..." oninput="validarTextoSinNumerosMov(this, 'errorMovBodega')">
+                                    <input data-solo-letras type="text" id="inputNombreNuevaBodega" class="mov-input-ctrl" placeholder="Nombre de la nueva bodega..." oninput="validarTextoSinNumerosMov(this, 'errorMovBodega')">
                                     <span id="errorMovBodega" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Bodega inválida: no se permiten números, solo letras.</span>
                                 </div>
                             </div>
@@ -118,6 +101,7 @@
                             <div class="mov-chip-group" id="tipoProductoGroup">
                                 <label class="mov-chip is-checked"><input type="radio" name="tipoProducto" value="Herramienta" checked onchange="window.MovimientosApp.setTipoProducto(this.value)"> Herramienta</label>
                                 <label class="mov-chip"><input type="radio" name="tipoProducto" value="Insumo" onchange="window.MovimientosApp.setTipoProducto(this.value)"> Insumo</label>
+                                <label class="mov-chip"><input type="radio" name="tipoProducto" value="Alimento" onchange="window.MovimientosApp.setTipoProducto(this.value)"> Alimento</label>
                             </div>
                         </div>
 
@@ -127,13 +111,21 @@
                                 <option value="">Selecciona un producto</option>
                                 @foreach($productos as $p)
                                     <option value="{{ $p->id }}" data-nombre="{{ $p->nombre }}" data-bodega="{{ $p->bodega }}" data-stock="{{ $p->cantidad }}" data-unidad="{{ $p->unidad_medida }}">
-                                        {{ $p->nombre }} (Stock: {{ $p->cantidad }} {{ $p->unidad_medida }})
+                                        {{ $p->nombre }} (Stock: {{ \Modules\Apicola\Entities\Inventario::formatoCantidad($p->cantidad, $p->unidad_medida) }})
                                     </option>
                                 @endforeach
                             </select>
                             <div id="seccionNuevoProductoTexto" style="display: none; margin-top: 6px;">
-                                <input type="text" id="inputNombreProductoManual" class="mov-input-ctrl" placeholder="Escribe el nombre del nuevo producto..." oninput="validarTextoSinNumerosMov(this, 'errorMovProducto')">
+                                <input data-solo-letras type="text" id="inputNombreProductoManual" class="mov-input-ctrl" placeholder="Escribe el nombre del nuevo producto..." oninput="validarTextoSinNumerosMov(this, 'errorMovProducto')">
                                 <span id="errorMovProducto" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Nombre inválido: no se permiten números, solo letras.</span>
+                                <label class="mov-form-label" for="selectUnidadProductoManual" style="margin-top: 8px;">Unidad de medida del producto nuevo</label>
+                                <select id="selectUnidadProductoManual" class="mov-input-ctrl">
+                                    @foreach(\Modules\Apicola\Entities\Inventario::UNIDADES as $u)
+                                        <option value="{{ $u }}">{{ $u }}</option>
+                                    @endforeach
+                                </select>
+                                <label class="mov-form-label" for="inputStockMinimoManual" style="margin-top: 8px;">Stock mínimo del producto nuevo</label>
+                                <input type="number" id="inputStockMinimoManual" class="mov-input-ctrl" min="0" step="any" value="5">
                             </div>
                         </div>
 
@@ -215,7 +207,7 @@
                                         </span>
                                     </td>
                                     <td>{{ $h->bodega }}</td>
-                                    <td style="text-align: center; font-weight: 700;">{{ $h->total_unidades ?: ($h->total_productos ?: 0) }}</td>
+                                    <td style="text-align: center; font-weight: 700;">{{ $h->total_productos ?: 0 }}</td>
                                     <td>{{ $h->responsable ?: '—' }}</td>
                                     <td style="text-align: right;">
                                         <i class="fa-solid fa-chevron-right mov-chevron-icon"></i>
@@ -241,12 +233,12 @@
                     <div class="mov-invoice-header">
                         <div class="mov-invoice-brand">
                             <div class="mov-invoice-bee">
-                                <img src="{{ asset('apicola-assets/assets/img/logo-apicola-bee-trans.png') }}" 
-                                     alt="Abeja SENA" 
+                                <img src="{{ asset('modules/apicola/img/bee_mascot.jpg') }}" 
+                                     alt="Unidad Apícola" 
                                      onerror="this.onerror=null; this.src='{{ asset('modules/apicola/img/logo.png') }}';">
                             </div>
                             <div>
-                                <div class="mov-invoice-brand-title">Unidad Apícola SENA</div>
+                                <div class="mov-invoice-brand-title">Unidad Apícola</div>
                                 <div class="mov-invoice-brand-sub">Sistema de Inventario</div>
                             </div>
                         </div>
@@ -271,6 +263,9 @@
                             Bodega: <strong id="invBodegaText">{{ $comprobanteActual ? $comprobanteActual->bodega : 'Bodega Central' }}</strong>
                         </div>
                         <div class="mov-invoice-meta-item">
+                            Motivo: <strong id="invMotivoText">{{ $comprobanteActual ? ($comprobanteActual->motivo ?: '—') : '—' }}</strong>
+                        </div>
+                        <div class="mov-invoice-meta-item">
                             Usuario: <strong id="invUsuarioText">{{ $comprobanteActual ? ($comprobanteActual->responsable ?: '—') : $responsable }}</strong>
                         </div>
                     </div>
@@ -292,7 +287,7 @@
                                         <tr>
                                             <td style="color: #64748b; font-weight: 700;">{{ $idx + 1 }}</td>
                                             <td style="font-weight: 700; color: #111827;">{{ $d->producto_nombre }}</td>
-                                            <td style="font-weight: 800; color: #111827;">{{ $d->cantidad }}</td>
+                                            <td style="font-weight: 800; color: #111827;">{{ \Modules\Apicola\Entities\Inventario::formatoCantidad($d->cantidad, $d->unidad) }}</td>
                                             <td style="color: #4b5563;">{{ $d->observaciones ?: ($comprobanteActual->tipo . ' de bodega') }}</td>
                                         </tr>
                                     @endforeach
@@ -311,7 +306,7 @@
                     <div class="mov-invoice-total-box">
                         <div class="mov-invoice-total-label">Total de productos</div>
                         <div class="mov-invoice-total-num" id="invTotalProductosNum">
-                            {{ $comprobanteActual ? ($comprobanteActual->total_unidades ?: $comprobanteActual->total_productos) : 0 }}
+                            {{ $comprobanteActual ? $comprobanteActual->total_productos : 0 }}
                         </div>
                     </div>
 
@@ -373,7 +368,7 @@
                     <!-- Encabezado del ticket -->
                     <div class="pos-ticket-header">
                         <div class="pos-ticket-logo">
-                            <img src="{{ asset('modules/apicola/img/bee_mascot.jpg') }}?v={{ time() }}" alt="SENA Apícola" onerror="this.onerror=null; this.src='{{ asset('modules/apicola/img/logo.png') }}?v={{ time() }}';">
+                            <img src="{{ asset('modules/apicola/img/bee_mascot.jpg') }}?v={{ time() }}" alt="Unidad Apícola" onerror="this.onerror=null; this.src='{{ asset('modules/apicola/img/logo.png') }}?v={{ time() }}';">
                         </div>
                         <div class="pos-ticket-org">SENA - EMPRESA CEFA</div>
                         <div class="pos-ticket-title">UNIDAD APÍCOLA</div>
@@ -392,6 +387,10 @@
                         <div class="pos-meta-row">
                             <span class="pos-meta-lbl">TIPO:</span>
                             <span class="pos-meta-badge" id="posTipo">SALIDA</span>
+                        </div>
+                        <div class="pos-meta-row">
+                            <span class="pos-meta-lbl">MOTIVO:</span>
+                            <span class="pos-meta-val" id="posMotivo">—</span>
                         </div>
                         <div class="pos-meta-row">
                             <span class="pos-meta-lbl">FECHA:</span>
@@ -432,7 +431,7 @@
                             <strong id="posTotalItems">3</strong>
                         </div>
                         <div class="pos-total-row major">
-                            <span>TOTAL UNIDADES:</span>
+                            <span>CANTIDAD TOTAL:</span>
                             <strong id="posTotalUnidades">19</strong>
                         </div>
                     </div>
@@ -481,7 +480,6 @@
         historial: @json($historialComprobantes),
         storeUrl: "{{ route('apicola.admin.inventario.movimientos.store') }}",
         showUrl: "{{ url('apicola/inventario/movimientos') }}",
-        printUrl: "{{ url('apicola/inventario/movimientos') }}",
         csrfToken: "{{ csrf_token() }}",
         variasBodegas: @json($variasBodegas ?? false),
         responsableDefault: "{{ $responsable }}"

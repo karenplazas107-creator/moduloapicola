@@ -1,6 +1,6 @@
 @extends('apicola::Admin.layout')
 
-@section('title', 'Inventario • SENA APÍCOLA')
+@section('title', 'Inventario • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route('apicola.admin.inventario.index') }}">Inventario</a>
@@ -15,10 +15,10 @@
 @section('content')
 
     <!-- Encabezado de la Vista (Imagen 1) -->
-    <div class="inv-header-row">
+    <div class="ap-view-header-row">
         <div>
-            <span class="inv-subtitle-tag">INVENTARIO</span>
-            <h1 class="inv-main-title">Inventario</h1>
+            <span class="ap-view-subtitle-tag">INVENTARIO</span>
+            <h1 class="ap-view-main-title">Inventario</h1>
         </div>
     </div>
 
@@ -83,8 +83,9 @@
                     <option value="todas">Categoría: todas</option>
                     <option value="Herramienta">Herramienta</option>
                     <option value="Insumo">Insumo</option>
+                    <option value="Alimento">Alimento</option>
                     @foreach($categorias as $cat)
-                        @if(!in_array($cat, ['Herramienta', 'Insumo']))
+                        @if(!in_array($cat, \Modules\Apicola\Entities\Inventario::TIPOS))
                             <option value="{{ $cat }}">{{ $cat }}</option>
                         @endif
                     @endforeach
@@ -162,6 +163,7 @@
                         <div class="tipo-pill-group">
                             <button type="button" id="btnHerramienta" class="tipo-pill-btn active" onclick="seleccionarTipo('Herramienta')">Herramienta</button>
                             <button type="button" id="btnInsumo" class="tipo-pill-btn" onclick="seleccionarTipo('Insumo')">Insumo</button>
+                            <button type="button" id="btnAlimento" class="tipo-pill-btn" onclick="seleccionarTipo('Alimento')">Alimento</button>
                         </div>
                     </div>
 
@@ -177,7 +179,7 @@
                     <!-- 2.1 NUEVO ELEMENTO (Aparece sólo si selecciona '+ Registrar uno nuevo...') -->
                     <div id="seccionRegistrarNuevo" style="display: none; margin-bottom: 1.25rem;">
                         <label class="ap-label-text" for="inputNombreNuevo">NOMBRE DEL ELEMENTO</label>
-                        <input type="text" id="inputNombreNuevo" class="ap-form-control" placeholder="Ej: Traje apícola" oninput="validarTextoSinNumerosInventario(this, 'errorNombreElemento')">
+                        <input data-solo-letras type="text" id="inputNombreNuevo" class="ap-form-control" placeholder="Ej: Traje apícola" oninput="validarTextoSinNumerosInventario(this, 'errorNombreElemento')">
                         <span id="errorNombreElemento" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Nombre inválido: no se permiten números, solo letras.</span>
                     </div>
 
@@ -208,14 +210,14 @@
                             <option value="__nueva__">+ Registrar nueva bodega...</option>
                         </select>
                         <p class="ap-field-note">
-                            Hay una sola bodega (la del apiario). Si necesitas otra, elige "+ Registrar nueva bodega...".
+                            {{ count($bodegas) > 1 ? 'Elige la bodega donde se guarda. Si necesitas otra, usa "+ Registrar nueva bodega...".' : 'Hay una sola bodega (la del apiario). Si necesitas otra, elige "+ Registrar nueva bodega...".' }}
                         </p>
                     </div>
 
                     <!-- 3.1 NUEVA BODEGA (Aparece si selecciona '+ Registrar nueva bodega...') -->
                     <div id="seccionRegistrarNuevaBodega" style="display: none; margin-bottom: 1.25rem;">
                         <label class="ap-label-text" for="inputNombreNuevaBodega">NOMBRE DE LA NUEVA BODEGA</label>
-                        <input type="text" id="inputNombreNuevaBodega" class="ap-form-control" placeholder="Ej: Bodega Norte, Almacén de Insumos, Bodega Principal..." oninput="validarTextoSinNumerosInventario(this, 'errorNombreNuevaBodega')">
+                        <input data-solo-letras type="text" id="inputNombreNuevaBodega" class="ap-form-control" placeholder="Ej: Bodega Norte, Almacén de Insumos, Bodega Principal..." oninput="validarTextoSinNumerosInventario(this, 'errorNombreNuevaBodega')">
                         <span id="errorNombreNuevaBodega" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Bodega inválida: no se permiten números, solo letras.</span>
                     </div>
 
@@ -263,13 +265,15 @@
                         <div class="tipo-pill-group">
                             <button type="button" id="editBtnHerramienta" class="tipo-pill-btn active" onclick="seleccionarTipoEdicion('Herramienta')">Herramienta</button>
                             <button type="button" id="editBtnInsumo" class="tipo-pill-btn" onclick="seleccionarTipoEdicion('Insumo')">Insumo</button>
+                            <button type="button" id="editBtnAlimento" class="tipo-pill-btn" onclick="seleccionarTipoEdicion('Alimento')">Alimento</button>
                         </div>
+                        <p class="ap-field-note">Solo lo que sea de tipo Alimento se puede dar de comer a las colmenas.</p>
                     </div>
 
                     <!-- 2. NOMBRE DEL ELEMENTO -->
                     <div class="ap-field-group">
                         <label class="ap-label-text" for="editNombre">NOMBRE DEL ELEMENTO</label>
-                        <input type="text" id="editNombre" class="ap-form-control" oninput="validarTextoSinNumerosInventario(this, 'errorEditNombre')" required>
+                        <input data-solo-letras type="text" id="editNombre" class="ap-form-control" oninput="validarTextoSinNumerosInventario(this, 'errorEditNombre')" required>
                         <span id="errorEditNombre" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Nombre inválido: no se permiten números, solo letras.</span>
                     </div>
 
@@ -284,7 +288,7 @@
                                 <option value="__nueva__">+ Registrar nueva bodega...</option>
                             </select>
                             <div id="seccionEditNuevaBodega" style="display: none; margin-top: 6px;">
-                                <input type="text" id="editNombreNuevaBodega" class="ap-form-control" placeholder="Nombre de la nueva bodega..." oninput="validarTextoSinNumerosInventario(this, 'errorEditNombreBodega')">
+                                <input data-solo-letras type="text" id="editNombreNuevaBodega" class="ap-form-control" placeholder="Nombre de la nueva bodega..." oninput="validarTextoSinNumerosInventario(this, 'errorEditNombreBodega')">
                                 <span id="errorEditNombreBodega" style="display:none; color:#dc2626; font-size:0.75rem; font-weight:700; margin-top:4px;"><i class="fas fa-circle-exclamation"></i> Bodega inválida: no se permiten números, solo letras.</span>
                             </div>
                         </div>
@@ -305,11 +309,14 @@
                         </div>
                     </div>
 
+                    <p class="ap-field-note" id="editNotaBloqueo" style="display:none; margin: -0.6rem 0 1rem;">Este elemento ya tiene movimientos: la bodega y la unidad no se cambian aquí (para mover de bodega registra un traslado en Movimientos).</p>
+
                     <!-- 4. CANTIDAD DISPONIBLE Y STOCK MÍNIMO (2 Columnas) -->
                     <div class="modal-grid-2 ap-field-group">
                         <div>
                             <label class="ap-label-text" for="editCantidad">CANTIDAD DISPONIBLE</label>
-                            <input type="number" id="editCantidad" class="ap-form-control" min="0" step="any" required>
+                            <input type="number" id="editCantidad" class="ap-form-control" readonly tabindex="-1" style="background: #f1f5f9; color: #64748b; cursor: not-allowed;">
+                            <p class="ap-field-note">Solo cambia con un movimiento. <a href="{{ route('apicola.admin.inventario.movimientos.index') }}">Ir a Movimientos</a></p>
                         </div>
                         <div>
                             <label class="ap-label-text" for="editStockMinimo">STOCK MÍNIMO</label>
@@ -330,78 +337,6 @@
                     <div class="ap-modal-actions">
                         <button type="button" class="ap-btn-cancel" onclick="cerrarModalEditar()">Cancelar</button>
                         <button type="submit" class="ap-btn-submit" id="btnSubmitEditar">Guardar cambios</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- ==================== MODAL: REGISTRAR MOVIMIENTO ==================== -->
-    <div class="ap-modal-backdrop" id="modalMovimientoBackdrop">
-        <div class="ap-modal-card">
-            <div class="ap-modal-inner">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.35rem;">
-                    <div>
-                        <h2 class="ap-modal-heading" style="margin-bottom: 0.35rem;">Registrar movimiento</h2>
-                        <p style="font-size: 0.82rem; color: #64748b; margin-top: 0; margin-bottom: 1.25rem;">
-                            Actualiza la existencia física en bodega y conserva trazabilidad.
-                        </p>
-                    </div>
-                    <button type="button" class="ap-modal-close-btn" onclick="cerrarModalMovimiento()" title="Cerrar">&times;</button>
-                </div>
-
-                <!-- Resumen de elemento -->
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div id="movItemNombre" style="font-weight: 800; font-size: 0.95rem; color: #0f172a;">-</div>
-                        <div style="font-size: 0.78rem; color: #64748b;">
-                            <span id="movItemCodigo">-</span> · <span id="movItemBodega">-</span>
-                        </div>
-                    </div>
-                    <div style="text-align: right;">
-                        <div style="font-size: 0.7rem; font-weight: 800; color: #64748b; text-transform: uppercase;">Disponible</div>
-                        <div id="movItemDisponible" style="font-size: 1.25rem; font-weight: 900; color: #059669;">-</div>
-                    </div>
-                </div>
-
-                <form id="formMovimiento" onsubmit="guardarMovimiento(event)">
-                    <input type="hidden" id="movItemId" value="">
-                    <input type="hidden" id="movTipo" value="Entrada">
-
-                    <!-- Tipo de movimiento -->
-                    <div class="ap-field-group">
-                        <label class="ap-label-text">TIPO DE MOVIMIENTO</label>
-                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
-                            <button type="button" id="btnTipoEntrada" class="tipo-pill-btn active" onclick="setTipoMovimiento('Entrada')">
-                                Entrada (+)
-                            </button>
-                            <button type="button" id="btnTipoSalida" class="tipo-pill-btn" onclick="setTipoMovimiento('Salida')">
-                                Salida (-)
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Cantidad y Fecha -->
-                    <div class="modal-grid-2 ap-field-group">
-                        <div>
-                            <label class="ap-label-text" for="movCantidad">CANTIDAD</label>
-                            <input type="number" id="movCantidad" class="ap-form-control" min="0.001" step="any" value="1" required>
-                        </div>
-                        <div>
-                            <label class="ap-label-text" for="movFecha">FECHA</label>
-                            <input type="date" id="movFecha" class="ap-form-control" value="{{ date('Y-m-d') }}" required>
-                        </div>
-                    </div>
-
-                    <!-- Motivo -->
-                    <div class="ap-field-group">
-                        <label class="ap-label-text" for="movMotivo">MOTIVO / CONCEPTO</label>
-                        <input type="text" id="movMotivo" class="ap-form-control" placeholder="Ej: Abastecimiento, práctica pedagógica, reposición" required>
-                    </div>
-
-                    <div class="ap-modal-actions">
-                        <button type="button" class="ap-btn-cancel" onclick="cerrarModalMovimiento()">Cancelar</button>
-                        <button type="submit" class="ap-btn-submit" id="btnSubmitMovimiento">Confirmar movimiento</button>
                     </div>
                 </form>
             </div>

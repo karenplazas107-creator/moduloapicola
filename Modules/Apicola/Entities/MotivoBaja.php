@@ -25,6 +25,7 @@ class MotivoBaja extends Model
         'inventario' => 'Inventario',
         'calendario' => 'Calendario floral',
         'enfermedad' => 'Enfermedad',
+        'usuario' => 'Usuario',
     ];
 
     public static function etiquetaTipo(?string $entidad): string

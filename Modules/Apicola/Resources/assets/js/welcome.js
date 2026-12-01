@@ -63,10 +63,10 @@
                 photoTag: "Centro La Angostura • Apiario Central",
                 photoDesc: "Georreferenciación y radio de pecoreo de 3 km a la redonda",
                 title: "¿Qué es el Apiario SENA?",
-                subtitle: `${apiariosTitulo} con ${colmenasTxt} a cargo de Sergio Barrera`,
-                lead: `Un apiario (o colmenar) es el espacio físico debidamente acondicionado donde se ubica y maneja el conjunto de colmenas de abejas melíferas (<em>Apis mellifera</em>). En el Centro de Formación Agroindustrial La Angostura disponemos de <strong>${nAp === 1 ? "un único apiario centralizado" : numPalabra(nAp) + " apiarios"}</strong>, diseñado${nAp === 1 ? "" : "s"} bajo rigurosos parámetros técnicos y de bioseguridad, ${nAp === 1 ? "el cual alberga" : "los cuales albergan"} actualmente <strong>${colmenasTxt} ${tecnificadas}</strong> a cargo del apicultor <strong>Sergio Barrera</strong>.`,
+                subtitle: `${apiariosTitulo} con ${colmenasTxt}`,
+                lead: `Un apiario (o colmenar) es el espacio físico debidamente acondicionado donde se ubica y maneja el conjunto de colmenas de abejas melíferas (<em>Apis mellifera</em>). En el Centro de Formación Agroindustrial La Angostura disponemos de <strong>${nAp === 1 ? "un único apiario centralizado" : numPalabra(nAp) + " apiarios"}</strong>, diseñado${nAp === 1 ? "" : "s"} bajo rigurosos parámetros técnicos y de bioseguridad, ${nAp === 1 ? "el cual alberga" : "los cuales albergan"} actualmente <strong>${colmenasTxt} ${tecnificadas}</strong>.`,
                 importance: `Concentrar ${nCol === 1 ? "la colmena" : "las " + nCol + " colmenas"} en ${nAp === 1 ? "un apiario técnicamente planificado" : "apiarios técnicamente planificados"} permite estandarizar las inspecciones sanitarias, garantizar una distancia de bioseguridad reglamentaria (> 200 m de caminos y corrales), optimizar las fuentes de néctar del centro y amortiguar el calor del Huila con microclima adecuado.`,
-                senaNote: `En el Centro La Angostura contamos con ${apiariosCon} con ${colmenasTxt} ${activas} a cargo del apicultor Sergio Barrera, donde los aprendices realizan prácticas reales de manejo técnico, multiplicación, nutrición y cosecha de miel.`,
+                senaNote: `En el Centro La Angostura contamos con ${apiariosCon} con ${colmenasTxt} ${activas}, donde los aprendices realizan prácticas reales de manejo técnico, multiplicación, nutrición y cosecha de miel.`,
                 galleryHeading: "Condiciones Técnicas del Apiario Central:",
                 gallery: [
                     { name: `${nCol} ${nCol === 1 ? "Colmena" : "Colmenas"}`, epoca: nCol === 1 ? "Activa" : "Activas", tipo: "Tipo Langstroth", icon: "fa-boxes-stacked", color: "#2e7d32" },
@@ -75,7 +75,7 @@
                     { name: "Bebederos Limpios", epoca: "Permanente", tipo: "Termorregulación 35°C", icon: "fa-droplet", color: "#2e7d32" }
                 ],
                 points: [
-                    { icon: "fa-cubes-stacked", title: `${nCol} ${nCol === 1 ? "Colmena Tecnificada" : "Colmenas Tecnificadas"}`, desc: `Población de ${colmenasTxt} tipo Langstroth sobre bases individuales con trampas antihormigas a cargo de Sergio Barrera.` },
+                    { icon: "fa-cubes-stacked", title: `${nCol} ${nCol === 1 ? "Colmena Tecnificada" : "Colmenas Tecnificadas"}`, desc: `Población de ${colmenasTxt} tipo Langstroth sobre bases individuales con trampas antihormigas.` },
                     { icon: "fa-compass", title: "Orientación y Piqueras", desc: "Orientadas al Este para aprovechar la luz matutina e impulsar las salidas tempranas de pecoreo." },
                     { icon: "fa-droplet", title: "Fuentes de Agua Limpia", desc: "Bebederos limpios e hidratación permanente para que las abejas termorregulen el nido a 35°C." },
                     { icon: "fa-shield-halved", title: "Bioseguridad y Barreras", desc: "Aislamiento superior a 200 metros y barreras vegetales vivas que obligan a las abejas a ganar altura." }

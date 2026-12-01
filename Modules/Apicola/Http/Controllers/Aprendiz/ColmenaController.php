@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Modules\Apicola\Entities\Colmena;
 use Modules\Apicola\Entities\Apiario;
-use Modules\Apicola\Entities\Inspeccion;
 
 class ColmenaController extends Controller
 {
@@ -58,7 +57,9 @@ class ColmenaController extends Controller
         $tiposAbejaDb = Colmena::whereNotNull('tipo_abeja')->where('tipo_abeja', '!=', '')->distinct()->pluck('tipo_abeja')->toArray();
         $tiposAbeja = array_values(array_unique(array_filter(array_merge($tiposAbejaBase, $tiposAbejaDb))));
 
-        return view('apicola::Aprendiz.Colmenas.index', compact('colmenas', 'metrics', 'apiarios', 'tiposAbeja'));
+        $esAprendiz = true;
+
+        return view('apicola::Admin.Colmenas.index', compact('colmenas', 'metrics', 'apiarios', 'tiposAbeja', 'esAprendiz'));
     }
 
     /**
@@ -117,38 +118,4 @@ class ColmenaController extends Controller
         return redirect()->back()->with('error', 'El rol de aprendiz no tiene permisos para desactivar colmenas.');
     }
 
-    /**
-     * Sincroniza la colmena con la tabla física 'colmenas' de la base de datos MySQL.
-     */
-    protected function syncToColmenasTable($colmena, $isDelete = false)
-    {
-        try {
-            if ($isDelete) {
-                \Illuminate\Support\Facades\DB::table('colmenas')
-                    ->where('codigo', $colmena->code)
-                    ->orWhere('id_colmenas', $colmena->id)
-                    ->delete();
-                return;
-            }
-
-            $apiarioId = $colmena->apiario_id;
-            if (!$apiarioId) {
-                $ap = Apiario::where('nombre_apiario', $colmena->apiario_name)->first();
-                $apiarioId = $ap ? $ap->id_apiarios : (Apiario::first()->id_apiarios ?? 1);
-            }
-
-            \Illuminate\Support\Facades\DB::table('colmenas')->updateOrInsert(
-                ['codigo' => $colmena->code],
-                [
-                    'fecha_instalacion' => $colmena->installation_date,
-                    'estado' => $colmena->status,
-                    'id_apiario' => $apiarioId,
-                    'updated_at' => now(),
-                    'created_at' => $colmena->created_at ?? now(),
-                ]
-            );
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::warning("Error sincronizando colmena {$colmena->code} con tabla colmenas: " . $e->getMessage());
-        }
-    }
 }

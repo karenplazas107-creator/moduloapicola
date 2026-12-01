@@ -12,7 +12,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Módulo Apícola • SENA APÍCOLA')</title>
+    <title>@yield('title', 'Unidad Apícola')</title>
     <link rel="icon" type="image/png" href="{{ asset('modules/apicola/img/logo.png') }}?v={{ time() }}">
 
     <!-- Google Fonts: Nunito + Open Sans (Tipografía oficial ERP SENA Empresa) + Caveat -->
@@ -38,17 +38,17 @@
     <!-- ================= BARRA LATERAL (SIDEBAR) ================= -->
     <aside class="ap-sidebar" id="apSidebar">
         
-        <!-- Encabezado del Logo SENA APÍCOLA -->
+        <!-- Encabezado del logo Unidad Apícola -->
         <div class="ap-sidebar-header" style="gap: 14px; padding: 1.35rem 1.25rem;">
             <div class="ap-logo-hex" style="border-radius: 14px; border: 2px solid #fbbf24; background: #ffffff;">
                 <img src="{{ asset('modules/apicola/img/bee_mascot.jpg') }}?v={{ time() }}" 
-                     alt="SENA Apícola" 
+                     alt="Unidad Apícola" 
                      class="ap-logo-img"
                      onerror="this.onerror=null; this.src='{{ asset('modules/apicola/img/logo.png') }}?v={{ time() }}';">
             </div>
             <div class="ap-brand-info">
-                <div class="ap-brand-title" style="font-size: 1.18rem; font-weight: 800; letter-spacing: -0.3px;">
-                    <span style="color: #ffffff;">SENA </span><span style="color: #fbbf24;">APÍCOLA</span>
+                <div class="ap-brand-title" style="font-size: 1.05rem; font-weight: 800; letter-spacing: -0.3px; white-space: nowrap;">
+                    <span style="color: #ffffff;">UNIDAD </span><span style="color: #fbbf24;">APÍCOLA</span>
                 </div>
                 <div class="ap-brand-sub" style="font-size: 0.72rem; color: #a7f3d0; letter-spacing: 0.5px; font-weight: 600;">SENA - LA ANGOSTURA</div>
             </div>
@@ -198,6 +198,10 @@
         <header class="ap-top-nav" style="justify-content: flex-end;">
 
             <div class="ap-top-right">
+                @unless($menuAprendiz)
+                    @include('apicola::components.campana-stock')
+                @endunless
+
                 <!-- Perfil del usuario con Dropdown -->
                 <div class="ap-profile-dropdown-wrapper">
                     <div class="ap-nav-profile-pill" id="apProfileToggle" onclick="toggleProfileDropdown(event)" title="Cuenta de usuario" role="button" tabindex="0">

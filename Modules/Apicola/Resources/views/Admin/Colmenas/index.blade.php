@@ -1,9 +1,9 @@
-@extends('apicola::Admin.layout')
+@extends(($esAprendiz ?? false) ? 'apicola::Aprendiz.layout' : 'apicola::Admin.layout')
 
-@section('title', 'Gestión de Colmenas • SENA APÍCOLA')
+@section('title', 'Gestión de Colmenas • Unidad Apícola')
 
 @section('breadcrumb')
-    <a href="{{ route('apicola.admin.colmenas.index') }}">Colmenas</a>
+    <a href="{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.colmenas.index' : 'apicola.admin.colmenas.index') }}">Colmenas</a>
     <span>/</span>
     <span class="active-page">Gestión de colmenas</span>
 @endsection
@@ -72,6 +72,7 @@
                 </select>
             </div>
 
+            @unless($esAprendiz ?? false)
             <div class="ap-controls-right" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <button type="button" class="ap-btn-outline-green" onclick="abrirModalTraslados()" title="Pasar colmenas de un apiario a otro y ver el historial">
                     <i class="fas fa-right-left"></i> Traslados
@@ -80,6 +81,7 @@
                     <i class="fas fa-plus"></i> Nueva colmena
                 </button>
             </div>
+            @endunless
         </div>
 
         <!-- Tabla de Colmenas -->
@@ -117,6 +119,7 @@
 @endsection
 
 @section('modals')
+    @unless($esAprendiz ?? false)
     <!-- ==================== MODAL: NUEVA / EDITAR COLMENA (DISEÑO EXACTO A LA CAPTURA) ==================== -->
     <div class="ap-modal-backdrop" id="modalColmenaBackdrop">
         <div class="ap-modal-window" style="max-width: 500px; border-radius: 18px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);">
@@ -156,10 +159,10 @@
                         <label class="ap-field-label" for="modalColmenaApiario" style="color: #64748b; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; display: block;">APIARIO</label>
                         <select id="modalColmenaApiario" class="ap-field-input" required style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; color: #0f172a; background: #ffffff;">
                             @foreach($apiarios as $ap)
-                                <option value="{{ $ap->nombre_apiario }}">{{ $ap->nombre_apiario }}{{ $ap->estado !== 'Activo' ? ' (Inactivo)' : '' }}</option>
+                                <option value="{{ $ap->nombre_apiario }}" {{ $ap->estado !== 'Activo' ? 'disabled data-inactivo=1' : '' }}>{{ $ap->nombre_apiario }}{{ $ap->estado !== 'Activo' ? ' (Inactivo)' : '' }}</option>
                             @endforeach
                         </select>
-                        <p class="ap-field-hint" style="color: #94a3b8; font-size: 0.76rem; margin-top: 5px; margin-bottom: 0;">Se listan todos los apiarios registrados.</p>
+                        <p class="ap-field-hint" id="modalColmenaApiarioNota" style="color: #94a3b8; font-size: 0.76rem; margin-top: 5px; margin-bottom: 0;">Solo se puede elegir un apiario activo.</p>
                     </div>
 
                     <!-- Fila 3: TIPO DE ABEJA (izq) y ESTADO (der) -->
@@ -177,7 +180,7 @@
                             <div id="containerOtroTipoAbeja" style="display: none; margin-top: 8px; background: #f0fdf4; padding: 10px; border-radius: 10px; border: 1px solid #bbf7d0;">
                                 <label style="display: block; font-size: 0.72rem; font-weight: 700; color: #166534; margin-bottom: 4px; text-transform: uppercase;">Nueva especie:</label>
                                 <div style="display: flex; gap: 6px;">
-                                    <input type="text" id="modalColmenaOtroTipoAbeja" class="ap-field-input" placeholder="Nombre de la nueva abeja..." style="flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.85rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosColmena(this, 'errorTipoAbeja')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevoTipoAbeja();}">
+                                    <input data-solo-letras type="text" id="modalColmenaOtroTipoAbeja" class="ap-field-input" placeholder="Nombre de la nueva abeja..." style="flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.85rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosColmena(this, 'errorTipoAbeja')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevoTipoAbeja();}">
                                     <button type="button" onclick="confirmarNuevoTipoAbeja()" style="background: #047857; color: #ffffff; border: none; padding: 7px 12px; border-radius: 8px; font-size: 0.80rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
                                         <i class="fas fa-plus"></i> Agregar
                                     </button>
@@ -198,6 +201,11 @@
                         </div>
                     </div>
 
+                    <div class="ap-form-field" style="margin-bottom: 0;">
+                        <label class="ap-field-label" for="modalColmenaNotas" style="color: #64748b; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; display: block;">OBSERVACIONES (OPCIONAL)</label>
+                        <textarea id="modalColmenaNotas" class="ap-field-input" rows="2" maxlength="500" placeholder="Ej: Caja recién pintada, colonia dividida..." style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; resize: vertical;"></textarea>
+                    </div>
+
                     <!-- Botones footer (idénticos a la captura) -->
                     <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 1.75rem;">
                         <button type="button" class="ap-btn-modal-cancel" onclick="closeColmenaModal()" style="background: #ffffff; color: #475569; border: 1px solid #cbd5e1; padding: 10px 20px; border-radius: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer;">Cancelar</button>
@@ -207,6 +215,8 @@
             </div>
         </div>
     </div>
+
+    @endunless
 
     <!-- ==================== MODAL: DETALLE DE COLMENA ==================== -->
     <div class="ap-modal-backdrop" id="modalColmenaDetailBackdrop">
@@ -247,8 +257,8 @@
                             <span id="colmenaDetailLastVisit" style="font-size:0.88rem; color:#059669; font-weight:700;">-</span>
                         </div>
                         <div>
-                            <span class="ap-field-label">TIPO DE CAJA</span>
-                            <span style="font-size:0.88rem; color:#334155;">Langstroth Estándar</span>
+                            <span class="ap-field-label">TIPO DE ABEJA</span>
+                            <span id="colmenaDetailTipoAbeja" style="font-size:0.88rem; color:#334155;">-</span>
                         </div>
                     </div>
                 </div>
@@ -263,15 +273,21 @@
                         <a href="#" id="linkIrProduccionColmena" class="ap-btn-outline-green" style="font-size:0.84rem;">
                             <i class="fas fa-jar"></i> Ver producción
                         </a>
+                        <a href="#" id="linkIrAlimentacionColmena" class="ap-btn-outline-green" style="font-size:0.84rem;">
+                            <i class="fas fa-bowl-food"></i> Ver alimentación
+                        </a>
                     </div>
                     <div>
                         <button type="button" class="ap-btn-modal-cancel" onclick="closeColmenaDetailModal()">Cerrar</button>
-                        <button type="button" class="ap-btn-modal-save" id="btnEditFromColmenaDetail">Editar colmena</button>
+                        @unless($esAprendiz ?? false)
+                            <button type="button" class="ap-btn-modal-save" id="btnEditFromColmenaDetail">Editar colmena</button>
+                        @endunless
                     </div>
                 </div>
             </div>
         </div>
     </div>
+    @unless($esAprendiz ?? false)
     <!-- ==================== MODAL: TRASLADOS DE COLMENAS ENTRE APIARIOS ==================== -->
     <style>
         .tra-tabs { display: flex; gap: 6px; border-bottom: 2px solid #e2e8f0; margin-bottom: 1.1rem; }
@@ -372,6 +388,7 @@
             </div>
         </div>
     </div>
+    @endunless
 @endsection
 
 @section('scripts')
@@ -388,17 +405,19 @@
                 'ultimaVisita' => $c->last_visit_date ? \Carbon\Carbon::parse($c->last_visit_date)->format('d/m/Y') : ($c->installation_date ? \Carbon\Carbon::parse($c->installation_date)->format('d/m/Y') : '-'),
                 'ultimaVisitaRaw' => $c->last_visit_date ? \Carbon\Carbon::parse($c->last_visit_date)->format('Y-m-d') : '',
                 'estado' => $c->status,
-                'notas' => $c->notes ?? 'Sin observaciones.',
+                'notas' => $c->notes ?? '',
             ];
         });
     @endphp
 <script>
     window.ColmenasConfig = {
         colmenasList: @json($colmenasFormatted),
-        baseUrl: "{{ url('apicola/colmenas') }}",
-        storeUrl: "{{ route('apicola.admin.colmenas.store') }}",
+        baseUrl: "{{ url(($esAprendiz ?? false) ? 'apicola/aprendiz/colmenas' : 'apicola/colmenas') }}",
+        storeUrl: "{{ ($esAprendiz ?? false) ? '' : route('apicola.admin.colmenas.store') }}",
+        soloConsulta: @json($esAprendiz ?? false),
         csrfToken: "{{ csrf_token() }}"
     };
+    @unless($esAprendiz ?? false)
     window.TrasladosConfig = {
         storeUrl: "{{ route('apicola.admin.traslados.store') }}",
         historial: @json($trasladosInit ?? []),
@@ -406,7 +425,10 @@
         apiarios: @json($apiarios->map(fn($a) => ['id' => $a->id_apiarios, 'nombre' => $a->nombre_apiario, 'activo' => $a->estado !== 'Inactivo'])->values()),
         csrfToken: "{{ csrf_token() }}"
     };
+    @endunless
 </script>
 <script src="{{ asset('modules/apicola/js/colmenas.js') }}?v={{ time() }}"></script>
+@unless($esAprendiz ?? false)
 <script src="{{ asset('modules/apicola/js/traslados.js') }}?v={{ time() }}"></script>
+@endunless
 @endsection

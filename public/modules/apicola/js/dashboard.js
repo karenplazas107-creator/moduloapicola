@@ -1,5 +1,5 @@
 /**
- * SENA APÍCOLA • Dashboard Administrativo
+ * Unidad Apícola • Dashboard Administrativo
  * Inicialización de la gráfica de Producción de Miel (Chart.js)
  */
 document.addEventListener('DOMContentLoaded', function () {

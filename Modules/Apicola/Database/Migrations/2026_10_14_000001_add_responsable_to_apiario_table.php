@@ -14,7 +14,7 @@ return new class extends Migration
         if (Schema::hasTable('apiario')) {
             Schema::table('apiario', function (Blueprint $table) {
                 if (!Schema::hasColumn('apiario', 'responsable')) {
-                    $table->string('responsable', 150)->nullable()->default('Sergio Barrera')->after('nombre_apiario');
+                    $table->string('responsable', 150)->nullable()->after('nombre_apiario');
                 }
             });
         }

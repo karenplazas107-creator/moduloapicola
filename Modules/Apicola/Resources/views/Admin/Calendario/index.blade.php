@@ -1,11 +1,11 @@
 @extends('apicola::Admin.layout')
 
-@section('title', 'Calendario Floral 2026 • SENA APÍCOLA')
+@section('title', 'Calendario Floral • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route('apicola.admin.calendario.index') }}">Calendario floral</a>
     <span>/</span>
-    <span class="active-page">Fenología 2026</span>
+    <span class="active-page">Fenología</span>
 @endsection
 
 @section('content')
@@ -24,7 +24,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
             <div>
                 <h2 style="font-size: 1.45rem; font-weight: 900; color: #0f172a; margin-bottom: 0.35rem; letter-spacing: -0.3px;">
-                    Calendario floral <span id="labelAnioSeleccionado">2026</span>
+                    Calendario floral <span id="labelAnioSeleccionado">{{ $anioInicial === 'all' ? '(Todos los años)' : $anioInicial }}</span>
                 </h2>
                 <p style="font-size: 0.88rem; color: #64748b; margin: 0;">
                     Meses de floración de las plantas melíferas de la zona, con su etapa en cada mes.
@@ -34,12 +34,10 @@
             <!-- Controles a la derecha: Filtros y Botón + Nueva planta -->
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <select id="filtroAnio" class="ap-filter-select" onchange="filterPlantas()" style="min-width: 125px;">
-                    <option value="all">Año: todos</option>
-                    <option value="2024">Año: 2024</option>
-                    <option value="2025">Año: 2025</option>
-                    <option value="2026" selected>Año: 2026</option>
-                    <option value="2027">Año: 2027</option>
-                    <option value="2028">Año: 2028</option>
+                    <option value="all" {{ $anioInicial === 'all' ? 'selected' : '' }}>Año: todos</option>
+                    @foreach($anios as $a)
+                        <option value="{{ $a }}" {{ $anioInicial === $a ? 'selected' : '' }}>Año: {{ $a }}</option>
+                    @endforeach
                 </select>
 
                 <select id="filtroEtapa" class="ap-filter-select" onchange="filterPlantas()" style="min-width: 140px;">
@@ -160,13 +158,13 @@
                     <!-- 1. Nombre Común -->
                     <div class="ap-form-field" style="margin-bottom: 1.2rem;">
                         <label class="ap-field-label" for="modalPlantaNombreComun">NOMBRE COMÚN</label>
-                        <input type="text" id="modalPlantaNombreComun" class="ap-field-input" placeholder="Ej: Eucalipto" value="" required>
+                        <input data-solo-letras type="text" id="modalPlantaNombreComun" class="ap-field-input" placeholder="Ej: Eucalipto" value="" required>
                     </div>
 
                     <!-- 2. Nombre Científico -->
                     <div class="ap-form-field" style="margin-bottom: 1.2rem;">
                         <label class="ap-field-label" for="modalPlantaNombreCientifico">NOMBRE CIENTÍFICO</label>
-                        <input type="text" id="modalPlantaNombreCientifico" class="ap-field-input" placeholder="Ej: Eucalyptus globulus" value="" style="font-style: italic;" required>
+                        <input data-solo-letras type="text" id="modalPlantaNombreCientifico" class="ap-field-input" placeholder="Ej: Eucalyptus globulus" value="" style="font-style: italic;" required>
                     </div>
 
                     <!-- 3. Aporte Principal, Año y Estado -->
@@ -182,7 +180,7 @@
                         </div>
                         <div>
                             <label class="ap-field-label" for="modalPlantaAnio">AÑO</label>
-                            <input type="number" id="modalPlantaAnio" class="ap-field-input" min="2020" max="2050" value="2026" placeholder="Ej: 2026" required>
+                            <input type="number" id="modalPlantaAnio" class="ap-field-input" min="2020" max="{{ date('Y') }}" value="{{ date('Y') }}" placeholder="Ej: {{ date('Y') }}" required>
                         </div>
                         <div>
                             <label class="ap-field-label" for="modalPlantaEstado">ESTADO</label>

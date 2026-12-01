@@ -28,6 +28,16 @@ class MovimientoDetalle extends Model
         'stock_nuevo' => 'float',
     ];
 
+    protected $appends = ['unidad'];
+
+    protected $hidden = ['inventario'];
+
+    /** Unidad en la que se mide el elemento (para mostrarla junto a la cantidad). */
+    public function getUnidadAttribute(): string
+    {
+        return $this->inventario?->unidad_medida ?: 'unidad';
+    }
+
     /**
      * Comprobante al que pertenece este detalle
      */
@@ -41,7 +51,7 @@ class MovimientoDetalle extends Model
      */
     public function inventario()
     {
-        return $this->belongsTo(Inventario::class, 'inventario_id');
+        return $this->belongsTo(Inventario::class, 'inventario_id')->withTrashed();
     }
 }
 

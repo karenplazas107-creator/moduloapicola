@@ -12,7 +12,7 @@ class AlimentacionColmena extends Model
 {
     protected $table = 'apicola_alimentacion_colmenas';
 
-    protected $fillable = ['alimentacion_id', 'colmena_id', 'cantidad'];
+    protected $fillable = ['alimentacion_id', 'colmena_id', 'apiario_id', 'cantidad'];
 
     protected $casts = ['cantidad' => 'float'];
 

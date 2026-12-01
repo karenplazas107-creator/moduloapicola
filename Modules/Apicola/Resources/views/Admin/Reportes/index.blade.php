@@ -1,6 +1,6 @@
 @extends('apicola::Admin.layout')
 
-@section('title', 'Generador de Reportes • SENA APÍCOLA')
+@section('title', 'Generador de Reportes • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route('apicola.admin.dashboard') }}">Inicio</a>
@@ -16,10 +16,10 @@
 <div class="rep-container">
 
     <!-- 1. Encabezado principal con título y perfil de usuario -->
-    <div class="rep-header-row">
+    <div class="ap-view-header-row">
         <div>
-            <span class="rep-header-tag">REPORTES</span>
-            <h1 class="rep-header-title">Generador de reportes</h1>
+            <span class="ap-view-subtitle-tag">REPORTES</span>
+            <h1 class="ap-view-main-title">Generador de reportes</h1>
         </div>
 
     </div>
@@ -91,7 +91,7 @@
                             </div>
                             <div class="rep-type-body">
                                 <span class="rep-type-name">Estado de colmenas</span>
-                                <span class="rep-type-desc">Censo de colmenas: apiario, especie, estado y responsable.</span>
+                                <span class="rep-type-desc">Listado de colmenas: apiario, especie, estado y responsable.</span>
                             </div>
                         </div>
 
@@ -113,7 +113,7 @@
                             </div>
                             <div class="rep-type-body">
                                 <span class="rep-type-name">Inventario</span>
-                                <span class="rep-type-desc">Existencias, stock mínimo y movimientos.</span>
+                                <span class="rep-type-desc">Existencias actuales y stock mínimo.</span>
                             </div>
                         </div>
                     </div>
@@ -183,11 +183,11 @@
                     <div class="rep-metric-sub" id="subVisitasPeriodo">En {{ $metrics['apiarios_activos'] }} apiarios activos</div>
                 </div>
 
-                <!-- 3. Reportes Generados -->
+                <!-- 3. Cosechas del Período -->
                 <div class="rep-metric-card border-darkgreen">
-                    <div class="rep-metric-label">REPORTES GENERADOS</div>
-                    <div class="rep-metric-value" id="valReportesGenerados">{{ $metrics['reportes_generados'] }}</div>
-                    <div class="rep-metric-sub">Últimos tres meses</div>
+                    <div class="rep-metric-label">COSECHAS DEL PERÍODO</div>
+                    <div class="rep-metric-value" id="valCosechasPeriodo">{{ $metrics['cosechas_total'] }}</div>
+                    <div class="rep-metric-sub">Registros de producción</div>
                 </div>
             </div>
 
@@ -215,9 +215,9 @@
                     </div>
                 </div>
 
-                <!-- Últimos Reportes de este Tipo -->
+                <!-- Descarga rápida -->
                 <div class="rep-history-box">
-                    <span class="rep-section-label">ÚLTIMOS REPORTES DE ESTE TIPO</span>
+                    <span class="rep-section-label">DESCARGA RÁPIDA</span>
                     <div class="rep-history-list" id="listaUltimosReportes">
                         @foreach($ultimosReportes[$tipoReporte] ?? [] as $rep)
                             <div class="rep-history-item">
@@ -226,9 +226,7 @@
                                     <div class="rep-history-item-meta">
                                         <span class="rep-history-badge {{ strtolower($rep['formato']) }}">{{ $rep['formato'] }}</span>
                                         <span>·</span>
-                                        <span>{{ $rep['registros'] }} registros</span>
-                                        <span>·</span>
-                                        <span>{{ $rep['autor'] }}</span>
+                                        <span class="rep-registros-rapidos">{{ count($previewData) }} {{ count($previewData) === 1 ? 'registro' : 'registros' }}</span>
                                     </div>
                                 </div>
                                 <div>
@@ -247,7 +245,7 @@
                 <div class="rep-preview-top-bar">
                     <div class="rep-preview-top-left">
                         <h3 class="rep-preview-title">Vista previa de datos</h3>
-                        <span class="rep-records-pill" id="badgeTotalRegistros">{{ count($previewData) }} registros</span>
+                        <span class="rep-records-pill" id="badgeTotalRegistros">{{ count($previewData) }} {{ count($previewData) === 1 ? 'registro' : 'registros' }}</span>
                     </div>
 
                     <div class="rep-preview-actions">
@@ -297,7 +295,7 @@
                     <i class="fas fa-file-invoice"></i>
                 </div>
                 <div>
-                    <h3 class="rep-modal-topbar-title" id="modalFloatingReportTitle">Reporte Oficial • SENA APÍCOLA</h3>
+                    <h3 class="rep-modal-topbar-title" id="modalFloatingReportTitle">Reporte Oficial • Unidad Apícola</h3>
                     <span class="rep-modal-topbar-sub">Vista previa flotante · Formato ejecutivo optimizado para 1 página</span>
                 </div>
             </div>
@@ -335,14 +333,14 @@
         tipoReporte: '{{ $tipoReporte }}',
         previewData: @json($previewData),
         bodegas: @json($bodegas),
+        alimentos: @json($alimentos),
         tiposBaja: @json(\Modules\Apicola\Entities\MotivoBaja::TIPOS),
         ultimosReportes: @json($ultimosReportes),
         previewUrl: "{{ route('apicola.admin.reportes.preview') }}",
         excelUrl: "{{ route('apicola.admin.reportes.excel') }}",
-        pdfUrl: "{{ route('apicola.admin.reportes.pdf') }}",
         userName: '{{ Auth::user()?->full_name ?? (Auth::user()?->nickname ?? "Usuario") }}',
-        logoUrl: "{{ asset('modules/apicola/img/logo.png') }}",
-        logoFallback: "{{ asset('apicola-assets/assets/img/logo-apicola-bee-original.png') }}"
+        logoUrl: "{{ asset('modules/apicola/img/bee_mascot.jpg') }}",
+        logoFallback: "{{ asset('modules/apicola/img/logo.png') }}"
     };
 </script>
 <script src="{{ asset('modules/apicola/js/vendor/html2pdf.bundle.min.js') }}"></script>

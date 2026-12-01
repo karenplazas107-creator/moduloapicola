@@ -77,6 +77,60 @@ class Inventario extends Model
         return in_array(mb_strtolower((string) $unidad), self::UNIDADES_DECIMALES, true);
     }
 
+    /** Tipos de elemento. Solo los de tipo Alimento se pueden dar de comer a las colmenas. */
+    public const TIPOS = ['Herramienta', 'Insumo', 'Alimento'];
+
+    public const TIPO_ALIMENTO = 'Alimento';
+
+    /** Unidades de medida que maneja el inventario. */
+    public const UNIDADES = ['unidad', 'kg', 'g', 'litro', 'ml', 'par', 'caja', 'frasco', 'rollo'];
+
+    /**
+     * Siguiente código libre (INV-001, INV-002...). Cuenta desde el mayor usado, aunque haya huecos.
+     */
+    public static function siguienteCodigo(): string
+    {
+        $mayor = 0;
+        foreach (static::withTrashed()->where('codigo', 'like', 'INV-%')->pluck('codigo') as $codigo) {
+            if (preg_match('/^INV-(\d+)$/', (string) $codigo, $m)) {
+                $mayor = max($mayor, (int) $m[1]);
+            }
+        }
+
+        return sprintf('INV-%03d', $mayor + 1);
+    }
+
+    /**
+     * Productos activos que llegaron a su stock mínimo (lo que muestra la campana), primero los agotados.
+     */
+    public static function porAcabarse(): array
+    {
+        return static::activos()->bajoStock()->orderBy('cantidad')->orderBy('nombre')->get()
+            ->map(fn (self $i) => [
+                'codigo' => $i->codigo,
+                'nombre' => $i->nombre,
+                'cantidad' => static::formatoCantidad($i->cantidad, $i->unidad_medida),
+                'minimo' => static::formatoCantidad($i->stock_minimo, $i->unidad_medida),
+                'agotado' => $i->cantidad <= 0,
+            ])->values()->all();
+    }
+
+    /**
+     * Avisos para mostrar justo después de gastar existencias: uno por cada elemento que quedó en su
+     * stock mínimo o por debajo.
+     */
+    public static function avisosDeStock(array $ids): array
+    {
+        return static::activos()->bajoStock()->whereIn('id', $ids)->orderBy('nombre')->get()
+            ->map(function (self $i) {
+                $minimo = static::formatoCantidad($i->stock_minimo, $i->unidad_medida);
+
+                return $i->cantidad <= 0
+                    ? "{$i->nombre} se agotó (mínimo {$minimo})."
+                    : "Quedan pocas existencias de {$i->nombre}: " . static::formatoCantidad($i->cantidad, $i->unidad_medida) . " (mínimo {$minimo}).";
+            })->values()->all();
+    }
+
     /**
      * Texto legible de una cantidad con su unidad: "1,5 kg", "3 unidad".
      */
@@ -138,14 +192,15 @@ class Inventario extends Model
     }
 
     /**
-     * Catálogo de elementos agrupado por tipo (Herramienta / Insumo): los elementos base del
+     * Catálogo de elementos agrupado por tipo (Herramienta / Insumo / Alimento): los elementos base del
      * apiario más los ya registrados en el inventario según su propio tipo.
      */
     public static function catalogoPorTipo(): array
     {
         $base = [
             'Herramienta' => ['Traje apícola', 'Ahumador', 'Palanca apícola', 'Cepillo apícola', 'Guantes de cuero', 'Pala', 'Alza'],
-            'Insumo' => ['Cera estampada', 'Cuadros', 'Azúcar', 'Jarabe de alimentación', 'Frascos para miel', 'Ácido oxálico'],
+            'Insumo' => ['Cera estampada', 'Cuadros', 'Frascos para miel', 'Ácido oxálico'],
+            'Alimento' => ['Azúcar', 'Jarabe de alimentación', 'Torta proteica'],
         ];
 
         $catalogo = [];

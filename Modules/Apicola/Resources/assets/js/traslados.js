@@ -16,7 +16,7 @@
     // ---------------------------------------------------------------- ventana y pestañas
     function abrirModalTraslados() {
         document.getElementById('formTraslado').reset();
-        document.getElementById('traFecha').value = new Date().toISOString().split('T')[0];
+        document.getElementById('traFecha').value = hoyLocal();
 
         // Origen: solo apiarios que tienen colmenas (no inactivas)
         const conColmenas = apiarios.filter(a => colmenasDe().some(c => c.apiario === a.nombre && c.estado !== 'Inactiva'));

@@ -1,11 +1,11 @@
 // ==================== ESTADO Y DATOS DE INSPECCIÓN ====================
     let activeColmena = window.InspeccionConfig?.activeColmena || "";
 
-    // Lista de inspecciones sincronizada con la base de datos registro_inspeccion (panel administrador)
+    // Inspecciones guardadas en el sistema. El aprendiz usa esta misma pantalla: registra y solo
+    // puede editar las suyas; desactivar es solo del apicultor.
+    const soloRegistro = !!window.InspeccionConfig?.soloRegistro;
+    const puedeEditar = (v) => !soloRegistro || (v.propia && v.estado !== 'Inactiva');
     let inspeccionesList = window.InspeccionConfig?.inspeccionesList || [];
-    try {
-        localStorage.removeItem('apicola_inspecciones_list');
-    } catch(e) {}
     inspeccionesList.forEach(v => {
         if (!v.estado) v.estado = 'Activa';
     });
@@ -38,18 +38,18 @@
             return;
         }
 
-        const kgProd = parseFloat(resumen.kg) || 0;
+        const fmtKg = (n) => (parseFloat(n) || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 });
         const totalMiel = `<div style="display:flex; justify-content:space-between; gap:10px; padding:9px 0 0; border-top:1px solid #e2e8f0; font-size:0.85rem; font-weight:800; color:#0f172a;">
             <span>Miel total de la colmena</span>
-            <span>${kgProd.toFixed(1).replace('.', ',')} kg</span></div>`;
+            <span>${fmtKg(resumen.kg)} kg</span></div>`;
 
         const filas = (resumen.lista || []).map(p => `
             <div style="display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid #f1f5f9; font-size:0.85rem; color:#334155;">
                 <span><strong>${esc(p.regNumber)}</strong> · ${esc(p.fecha)}</span>
-                <span style="font-weight:700;">${parseFloat(p.mielKg).toFixed(1).replace('.', ',')} kg</span>
+                <span style="font-weight:700;">${fmtKg(p.mielKg)} kg</span>
             </div>`).join('');
 
-        box.innerHTML = titulo(`Producción de la colmena ${esc(activeColmena)} (${resumen.registros} · ${parseFloat(resumen.kg).toFixed(1).replace('.', ',')} kg)`, enlace) + filas + totalMiel;
+        box.innerHTML = titulo(`Producción de la colmena ${esc(activeColmena)} (${resumen.registros} · ${fmtKg(resumen.kg)} kg)`, enlace) + filas + totalMiel;
     }
 
     document.addEventListener('DOMContentLoaded', renderRelatedProduccion);
@@ -58,15 +58,13 @@
         activeColmena = newCode;
         renderRelatedProduccion();
         const curEl = document.getElementById('currentColmenaCode');
-        if (curEl) curEl.textContent = newCode || 'Sin colmena';
+        if (curEl) curEl.textContent = newCode || 'Todas las colmenas';
         const colmTag = document.getElementById('colmenaTag');
         if (colmTag) colmTag.textContent = newCode || 'GENERAL';
         const subEl = document.getElementById('metricColmenaSub');
-        if (subEl) subEl.textContent = newCode ? `Colmena ${newCode}` : 'Colmenas registradas';
+        if (subEl) subEl.textContent = newCode ? `Colmena ${newCode}` : 'Todas las colmenas';
         const titleEl = document.getElementById('historyColmenaTitle');
-        if (titleEl) titleEl.textContent = newCode ? `Historial de la colmena ${newCode}` : 'Historial de inspecciones';
-        const modalColm = document.getElementById('modalVisitaColmena');
-        if (modalColm) modalColm.value = newCode;
+        if (titleEl) titleEl.textContent = newCode ? `Historial de la colmena ${newCode}` : 'Inspecciones de todas las colmenas';
         
         renderVisitasTable();
         updateInspeccionMetrics();
@@ -139,6 +137,7 @@
         const fFin = parseDateDMY(document.getElementById('filterFechaFin')?.value);
 
         return inspeccionesList.filter(item => {
+            if (activeColmena && item.colmena !== activeColmena) return false;
             const vDate = parseDateDMY(item.fecha);
             if (!vDate) return true;
             if (fInicio && vDate < fInicio) return false;
@@ -162,7 +161,7 @@
         if (items.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="7" style="text-align:center; padding: 2.5rem 1rem; color: #94a3b8;">
+                    <td colspan="8" style="text-align:center; padding: 2.5rem 1rem; color: #94a3b8;">
                         <i class="fas fa-search" style="font-size: 1.5rem; margin-bottom: 0.5rem; display:block;"></i>
                         No se encontraron visitas registradas.
                     </td>
@@ -191,6 +190,7 @@
                     ${v.regNumber}
                     ${isInactive ? '<span class="ap-status-badge inactiva" style="margin-left: 6px; font-size: 0.68rem; padding: 2px 7px;">Inactiva</span>' : ''}
                 </td>
+                <td style="color: #334155; font-weight: 600;">${v.colmena}</td>
                 <td style="color: #334155;">${v.estadoGeneral}</td>
                 <td style="color: #334155;">${v.presenciaMiel}</td>
                 <td>${enfermedadesHtml}</td>
@@ -198,8 +198,8 @@
                 <td style="text-align: center;">
                     <div class="ap-actions-group" style="justify-content: center;">
                         <button type="button" class="ap-action-btn view" onclick="openVisitaDetailModal(${v.id})" title="Ver detalle"><i class="fas fa-eye"></i></button>
-                        <button type="button" class="ap-action-btn edit" onclick="openEditVisitaModal(${v.id})" title="Editar visita"><i class="fas fa-pen-to-square"></i></button>
-                        ${isInactive
+                        ${puedeEditar(v) ? `<button type="button" class="ap-action-btn edit" onclick="openEditVisitaModal(${v.id})" title="Editar visita"><i class="fas fa-pen-to-square"></i></button>` : ''}
+                        ${soloRegistro ? '' : isInactive
                             ? `<button type="button" class="ap-action-btn activate" style="color: #059669;" onclick="toggleVisitaStatus(${v.id}, '${v.regNumber}')" title="Activar visita"><i class="fas fa-circle-check"></i></button>`
                             : `<button type="button" class="ap-action-btn deactivate" style="color: #ef4444;" onclick="desactivarVisita(${v.id}, '${v.regNumber}')" title="Desactivar visita"><i class="fas fa-ban"></i></button>`
                         }
@@ -325,7 +325,7 @@
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('No se permiten números en el color de la reina. Solo se permiten letras.');
+                apAviso('No se permiten números en el color de la reina. Solo se permiten letras.');
             }
             input.focus();
             return;
@@ -394,7 +394,7 @@
     }
 
     function cargarEnfermedadesCatalogo() {
-        const url = window.InspeccionConfig?.enfermedadesUrl || (window.AprendizInspeccionConfig?.enfermedadesUrl);
+        const url = window.InspeccionConfig?.enfermedadesUrl;
         if (!url) {
             renderEnfermedadesCatalogo(enfermedadesCatalogo);
             return;
@@ -461,7 +461,7 @@
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('Por favor escribe el nombre de la enfermedad.');
+                apAviso('Por favor escribe el nombre de la enfermedad.');
             }
             if (input) input.focus();
             return;
@@ -479,7 +479,7 @@
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('No se permiten números en el nombre de la enfermedad. Solo se permiten letras.');
+                apAviso('No se permiten números en el nombre de la enfermedad. Solo se permiten letras.');
             }
             if (input) input.focus();
             return;
@@ -488,8 +488,8 @@
         if (err) err.style.display = 'none';
         if (input) input.style.borderColor = '#10b981';
 
-        const url = window.InspeccionConfig?.enfermedadesUrl || window.AprendizInspeccionConfig?.enfermedadesUrl;
-        const csrf = window.InspeccionConfig?.csrfToken || window.AprendizInspeccionConfig?.csrfToken;
+        const url = window.InspeccionConfig?.enfermedadesUrl;
+        const csrf = window.InspeccionConfig?.csrfToken;
 
         if (btn) btn.disabled = true;
 
@@ -528,7 +528,7 @@
                         }
                     });
                 } else {
-                    alert('¡Operación Exitosa!\n' + (body.message || 'Enfermedad registrada exitosa.'));
+                    apAviso(body.message || 'Enfermedad registrada exitosa.', 'success');
                 }
                 if (input) input.focus();
             } else {
@@ -540,7 +540,7 @@
                         confirmButtonColor: '#286043'
                     });
                 } else {
-                    alert(body.message || 'No fue posible registrar la enfermedad.');
+                    apAviso(body.message || 'No fue posible registrar la enfermedad.');
                 }
             }
         })
@@ -650,7 +650,7 @@
             if (typeof Swal !== 'undefined') {
                 Swal.fire({ icon, title, text, confirmButtonColor: '#286043' });
             } else {
-                alert(text);
+                apAviso(text);
             }
         };
 
@@ -745,7 +745,7 @@
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('Por favor escribe el nombre de la labor realizada.');
+                apAviso('Por favor escribe el nombre de la labor realizada.');
             }
             if (input) input.focus();
             return;
@@ -763,7 +763,7 @@
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('No se permiten números en el nombre de la labor. Solo se permiten letras.');
+                apAviso('No se permiten números en el nombre de la labor. Solo se permiten letras.');
             }
             if (input) input.focus();
             return;
@@ -803,7 +803,7 @@
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('No se permiten números en el nombre de la labor. Solo se permiten letras.');
+                apAviso('No se permiten números en el nombre de la labor. Solo se permiten letras.');
             }
             if (input) input.focus();
             return;
@@ -853,7 +853,7 @@
         if (el) el.remove();
     }
 
-    // ==================== GESTIÓN DE RESPONSABLE (SOLO SERGIO O NUEVO) ====================
+    // ==================== NOMBRES SIN NÚMEROS ====================
     function validarTextoSinNumerosVisita(input, errorSpanId) {
         const errorSpan = document.getElementById(errorSpanId);
         if (/\d/.test(input.value)) {
@@ -870,9 +870,10 @@
         document.getElementById('modalVisitaId').value = '';
         
         // Fecha por defecto hoy en formato ISO para el calendario
-        const todayIso = new Date().toISOString().split('T')[0];
+        const todayIso = hoyLocal();
         document.getElementById('modalVisitaFecha').value = todayIso;
-        document.getElementById('modalVisitaColmena').value = activeColmena || '';
+        // Si se está viendo una colmena que admite registros, queda elegida con su apiario
+        seleccionarColmena('modalVisitaColmena', activeColmena);
         
         document.getElementById('modalVisitaObservaciones').value = '';
 
@@ -945,7 +946,7 @@
         document.getElementById('modalVisitaTitle').textContent = 'Editar inspección';
         document.getElementById('modalVisitaId').value = item.id;
         document.getElementById('modalVisitaFecha').value = toIsoDate(item.fecha);
-        document.getElementById('modalVisitaColmena').value = item.colmena;
+        seleccionarColmena('modalVisitaColmena', item.colmena, true);
 
         document.getElementById('modalVisitaObservaciones').value = item.notas || '';
 
@@ -1068,6 +1069,10 @@
         const rawFecha = document.getElementById('modalVisitaFecha').value.trim();
         const fecha = toDmyDate(rawFecha) || rawFecha;
         const colmena = document.getElementById('modalVisitaColmena').value.trim();
+        if (!colmena) {
+            Swal.fire({ icon: 'warning', title: 'Selecciona la colmena', text: 'Elige el apiario y marca la colmena que se inspeccionó.', confirmButtonColor: '#286043' });
+            return;
+        }
 
         // Nombre de la cuenta, para mostrar la fila nueva (el servidor lo guarda por su cuenta)
         const responsable = String(window.InspeccionConfig?.usuario || '').trim();
@@ -1095,7 +1100,7 @@
                         confirmButtonColor: '#286043'
                     });
                 } else {
-                    alert('No se permiten números en el color de la reina. Solo se permiten letras.');
+                    apAviso('No se permiten números en el color de la reina. Solo se permiten letras.');
                 }
                 if (inputColorOtro) inputColorOtro.focus();
                 return;
@@ -1175,7 +1180,7 @@
                     confirmButtonColor: '#286043'
                 });
             } else {
-                alert('No se permiten números en la alimentación suministrada. Solo se permiten letras.');
+                apAviso('No se permiten números en la alimentación suministrada. Solo se permiten letras.');
             }
             if (inputAlimen) inputAlimen.focus();
             return;
@@ -1186,7 +1191,7 @@
         const notas = document.getElementById('modalVisitaObservaciones').value.trim();
 
         // Fecha en formato ISO para el servidor
-        const formattedIso = toIsoDate(rawFecha) || (fecha.includes('/') ? `${fecha.split('/')[2]}-${fecha.split('/')[1]}-${fecha.split('/')[0]}` : new Date().toISOString().split('T')[0]);
+        const formattedIso = toIsoDate(rawFecha) || (fecha.includes('/') ? `${fecha.split('/')[2]}-${fecha.split('/')[1]}-${fecha.split('/')[0]}` : hoyLocal());
 
         const esEdicion = !!id;
         const itemExistente = esEdicion ? inspeccionesList.find(v => v.id === parseInt(id)) : null;
@@ -1245,7 +1250,7 @@
             if (typeof Swal !== 'undefined') {
                 Swal.fire({ icon: 'error', title: 'No se pudo guardar', text: err.message, confirmButtonColor: '#286043' });
             } else {
-                alert(err.message);
+                apAviso(err.message);
             }
             return;
         }
@@ -1267,7 +1272,7 @@
         } else {
             inspeccionesList.unshift({
                 id: respuesta.id_registro,
-                regNumber: regNumber,
+                regNumber: (regNumber = respuesta.regNumber || regNumber),
                 colmena: colmena,
                 fecha: fecha,
                 estadoGeneral: estadoGeneral,
@@ -1280,12 +1285,18 @@
                 labores: labores,
                 alimenSuministrada: alimenSuministrada,
                 notas: notas,
+                propia: true,
                 estado: 'Activa'
             });
             showToast(`Inspección ${regNumber} registrada exitosamente.`);
         }
 
         closeVisitaModal();
+        if (activeColmena && colmena !== activeColmena) {
+            const selector = document.getElementById('selectChangeColmena');
+            if (selector) selector.value = colmena;
+            changeActiveColmena(colmena);
+        }
         renderVisitasTable();
         updateInspeccionMetrics();
         renderRelatedProduccion();
@@ -1325,11 +1336,6 @@
         if (item) {
             item.estado = 'Inactiva';
         }
-        try {
-            localStorage.setItem('apicola_inspecciones_list', JSON.stringify(inspeccionesList));
-        } catch(e) {
-            console.error(e);
-        }
         showToast(`Visita "${regNumber}" desactivada con éxito.`);
         renderVisitasTable();
         updateInspeccionMetrics();
@@ -1341,7 +1347,6 @@
         if (!item) return;
 
         const nuevoEstado = (item.estado === 'Inactiva') ? 'Activa' : 'Inactiva';
-        const accionStr = (nuevoEstado === 'Activa') ? 'activar' : 'desactivar';
 
         // Para desactivar hay que indicar el motivo; reactivar solo pide confirmación
         let motivo = null;
@@ -1352,7 +1357,7 @@
                 confirmar: 'Sí, desactivar'
             });
             if (!motivo) return;
-        } else if (!confirm(`¿Estás seguro de que deseas ${accionStr} la visita "${regNumber}"?`)) {
+        } else if (!(await apConfirmar('¿Activar de nuevo la visita?', `La visita ${regNumber} volverá a contar.`, 'Sí, activar'))) {
             return;
         }
 
@@ -1377,15 +1382,11 @@
                 item.estado = nuevoEstado;
             }
         } catch (err) {
-            console.warn('Persistencia en backend:', err.message);
-            item.estado = nuevoEstado;
+            // Si el servidor no lo acepta, en pantalla no cambia nada
+            apAviso(err.message || 'No se pudo cambiar el estado de la visita.', 'error');
+            return;
         }
 
-        try {
-            localStorage.setItem('apicola_inspecciones_list', JSON.stringify(inspeccionesList));
-        } catch(e) {
-            console.error(e);
-        }
         showToast(`Visita "${regNumber}" marcada como ${item.estado}.`);
         renderVisitasTable();
         updateInspeccionMetrics();
@@ -1436,6 +1437,7 @@
 
         document.getElementById('detailVisitaNotas').textContent = item.notas || 'Sin observaciones adicionales.';
 
+        document.getElementById('btnEditFromVisitaDetail').style.display = puedeEditar(item) ? '' : 'none';
         document.getElementById('btnEditFromVisitaDetail').onclick = () => {
             closeVisitaDetailModal();
             openEditVisitaModal(item.id);

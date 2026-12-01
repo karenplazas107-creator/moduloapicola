@@ -1,6 +1,6 @@
 @extends('apicola::Admin.layout')
 
-@section('title', 'Gestión de Usuarios • SENA APÍCOLA')
+@section('title', 'Gestión de Usuarios • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route('apicola.admin.dashboard') }}">Panel Principal</a>
@@ -48,7 +48,7 @@
         <div class="ap-metric-card border-teal">
             <div class="ap-metric-card-title">USUARIOS ACTIVOS</div>
             <div class="ap-metric-card-num" id="metricActivos">{{ $metrics['activos'] ?? 0 }}</div>
-            <div class="ap-metric-card-sub">Con inicio de sesión habilitado</div>
+            <div class="ap-metric-card-sub">Con acceso a Apícola</div>
         </div>
     </div>
 
@@ -119,9 +119,9 @@
                                 'PEP' => 'PEP',
                                 default => ($docType ? (strlen($docType) > 4 ? substr($docType, 0, 4) : $docType) : '')
                             };
-                            $isAdmin = $u->roles->contains('slug', 'apicola.admin');
-                            $isAprendiz = $u->roles->contains('slug', 'apicola.aprendiz');
-                            $isActive = !$u->trashed();
+                            $isAdmin = $u->rol_apicola === 'apicola.admin';
+                            $isAprendiz = $u->rol_apicola === 'apicola.aprendiz';
+                            $isActive = (bool) $u->activo_apicola;
                             $initials = $u->initials ?? strtoupper(substr($u->nickname, 0, 2));
                             $appr = $person?->apprentices?->first();
                         @endphp
@@ -262,11 +262,11 @@
                     <div class="ap-form-grid-2" style="margin-bottom: 11px;">
                         <div class="ap-form-field" style="margin-bottom: 0;">
                             <label class="ap-field-label" for="first_name">NOMBRES *</label>
-                            <input type="text" id="first_name" name="first_name" class="ap-field-input" placeholder="Ej. Carlos Andrés" required>
+                            <input data-solo-letras type="text" id="first_name" name="first_name" class="ap-field-input" placeholder="Ej. Carlos Andrés" required>
                         </div>
                         <div class="ap-form-field" style="margin-bottom: 0;">
                             <label class="ap-field-label" for="last_name">APELLIDOS *</label>
-                            <input type="text" id="last_name" name="last_name" class="ap-field-input" placeholder="Ej. Gómez Pérez" required>
+                            <input data-solo-letras type="text" id="last_name" name="last_name" class="ap-field-input" placeholder="Ej. Gómez Pérez" required>
                         </div>
                     </div>
 
@@ -283,7 +283,7 @@
                         </div>
                         <div class="ap-form-field" style="margin-bottom: 0;">
                             <label class="ap-field-label" for="ficha" id="labelFicha">FICHA <span id="fichaReqBadge" style="color: #ef4444;">*</span></label>
-                            <input type="text" id="ficha" name="ficha" list="listaFichas" class="ap-field-input" placeholder="Ej. 3406034" oninput="onFichaChanged()">
+                            <input data-solo-numeros type="text" id="ficha" name="ficha" list="listaFichas" class="ap-field-input" placeholder="Ej. 3406034" oninput="onFichaChanged()">
                             <datalist id="listaFichas">
                                 @foreach($activeCourses ?? [] as $course)
                                     <option value="{{ $course->code }}">{{ $course->program ? $course->program->name : '' }}</option>
@@ -296,7 +296,7 @@
                     <div class="ap-form-grid-2" style="margin-bottom: 11px;">
                         <div class="ap-form-field" style="margin-bottom: 0;">
                             <label class="ap-field-label" for="programa" id="labelPrograma">PROGRAMA <span id="progReqBadge" style="color: #ef4444;">*</span></label>
-                            <input type="text" id="programa" name="programa" list="listaProgramas" class="ap-field-input" placeholder="Ej. Gestión Agroempresarial">
+                            <input data-solo-letras type="text" id="programa" name="programa" list="listaProgramas" class="ap-field-input" placeholder="Ej. Gestión Agroempresarial">
                             <datalist id="listaProgramas">
                                 @foreach($activeCourses ?? [] as $course)
                                     @if($course->program)
@@ -364,7 +364,6 @@
         $coursesMap[$c->code] = $c->program?->name ?? '';
     }
 @endphp
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
     window.UsuariosConfig = {
         csrfToken: '{{ csrf_token() }}',

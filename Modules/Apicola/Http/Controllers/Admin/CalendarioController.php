@@ -42,7 +42,7 @@ class CalendarioController extends Controller
                 'nombreComun' => $item->especie->nombre_comun ?? 'Sin nombre',
                 'nombreCientifico' => $item->especie->nombre_cientifico ?? '',
                 'aporte' => $item->especie->aporte ?? 'Néctar y polen',
-                'anio' => (int) ($item->anio ?? 2026),
+                'anio' => (int) ($item->anio ?: now()->year),
                 'estado' => $item->especie->estado ?? 'Activa',
                 'meses' => $mesesNormalizados,
             ];
@@ -55,7 +55,11 @@ class CalendarioController extends Controller
             ]);
         }
 
-        return view('apicola::Admin.Calendario.index', compact('plantasFormatted'));
+        // Años del filtro: los que tienen plantas y el actual (nunca futuros)
+        $anios = $plantasFormatted->pluck('anio')->push(now()->year)->unique()->sortDesc()->values()->all();
+        $anioInicial = $plantasFormatted->contains('anio', now()->year) || $plantasFormatted->isEmpty() ? now()->year : 'all';
+
+        return view('apicola::Admin.Calendario.index', compact('plantasFormatted', 'anios', 'anioInicial'));
     }
 
     /**
@@ -64,13 +68,22 @@ class CalendarioController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nombre_comun' => 'required|string|max:100',
-            'nombre_cientifico' => 'nullable|string|max:150',
-            'aporte' => 'nullable|string|max:100',
-            'anio' => 'required|integer|min:2020|max:2050',
+            'nombre_comun' => ['required', 'string', 'max:100', 'not_regex:/\d/'],
+            'nombre_cientifico' => ['nullable', 'string', 'max:150', 'not_regex:/\d/'],
+            'aporte' => ['nullable', 'string', 'max:100', 'not_regex:/\d/'],
+            'anio' => 'required|integer|min:2020|max:' . now()->year,
             'estado' => 'required|string|in:Activa,Inactiva',
             'meses' => 'nullable|array',
+        ], [
+            'nombre_comun.not_regex' => 'El nombre de la planta no puede contener números.',
+            'nombre_cientifico.not_regex' => 'El nombre científico no puede contener números.',
+            'aporte.not_regex' => 'El aporte no puede contener números.',
+            'anio.max' => 'El año no puede ser futuro.',
         ]);
+
+        if ($repetida = $this->plantaRepetida($validated['nombre_comun'], (int) $validated['anio'])) {
+            return response()->json(['success' => false, 'message' => $repetida], 422);
+        }
 
         try {
             DB::beginTransaction();
@@ -131,13 +144,22 @@ class CalendarioController extends Controller
     public function update(Request $request, $id)
     {
         $validated = $request->validate([
-            'nombre_comun' => 'required|string|max:100',
-            'nombre_cientifico' => 'nullable|string|max:150',
-            'aporte' => 'nullable|string|max:100',
-            'anio' => 'required|integer|min:2020|max:2050',
+            'nombre_comun' => ['required', 'string', 'max:100', 'not_regex:/\d/'],
+            'nombre_cientifico' => ['nullable', 'string', 'max:150', 'not_regex:/\d/'],
+            'aporte' => ['nullable', 'string', 'max:100', 'not_regex:/\d/'],
+            'anio' => 'required|integer|min:2020|max:' . now()->year,
             'estado' => 'required|string|in:Activa,Inactiva',
             'meses' => 'nullable|array',
+        ], [
+            'nombre_comun.not_regex' => 'El nombre de la planta no puede contener números.',
+            'nombre_cientifico.not_regex' => 'El nombre científico no puede contener números.',
+            'aporte.not_regex' => 'El aporte no puede contener números.',
+            'anio.max' => 'El año no puede ser futuro.',
         ]);
+
+        if ($repetida = $this->plantaRepetida($validated['nombre_comun'], (int) $validated['anio'], (int) $id)) {
+            return response()->json(['success' => false, 'message' => $repetida], 422);
+        }
 
         // Si la planta pasa de Activa a Inactiva desde el formulario, el motivo es obligatorio
         $especieActual = CalendarioFloral::with('especie')->find($id)?->especie;
@@ -200,6 +222,17 @@ class CalendarioController extends Controller
                 'message' => 'Error al actualizar: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /** Una planta aparece una sola vez en el calendario de cada año. */
+    private function plantaRepetida(string $nombre, int $anio, int $exceptoId = 0): ?string
+    {
+        $nombre = trim($nombre);
+        $existe = CalendarioFloral::where('anio', $anio)->where('id_calendario', '!=', $exceptoId)
+            ->whereHas('especie', fn ($q) => $q->whereRaw('LOWER(nombre_comun) = ?', [mb_strtolower($nombre)]))
+            ->exists();
+
+        return $existe ? "\"{$nombre}\" ya está en el calendario de {$anio}: edítala en lugar de registrarla de nuevo." : null;
     }
 
     /**

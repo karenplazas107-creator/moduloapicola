@@ -1,7 +1,7 @@
 /**
  * JavaScript para Gestión de Movimientos de Inventario
  * Diseño en 2 Columnas: Registro, Resumen, Historial y Factura de Movimiento
- * SENA APÍCOLA
+ * Unidad Apícola
  */
 
 (function () {
@@ -10,20 +10,19 @@
     let comprobanteActual = config.comprobanteActual || null;
     let historial = config.historial || [];
     let tipoActual = 'Salida'; // Por defecto según diseño
-    let tipoProductoActual = 'Herramienta'; // Herramienta o Insumo
+    let tipoProductoActual = 'Herramienta'; // Herramienta, Insumo o Alimento
     let motivoActual = '';
 
     // Motivos disponibles según el tipo de movimiento
     // El traslado entre bodegas solo existe cuando hay más de una bodega
     const MOTIVOS = {
-        Entrada: ['Compra'],
-        Salida: ['Consumo', 'Dañado', 'Fecha de caducidad', 'Devolución']
+        Entrada: ['Compra', 'Corrección'],
+        Salida: ['Consumo', 'Dañado', 'Fecha de caducidad', 'Devolución', 'Corrección']
     };
     if (config.variasBodegas) {
         MOTIVOS.Entrada.push('Traslado entre inventarios');
         MOTIVOS.Salida.splice(3, 0, 'Traslado entre inventarios');
     }
-    let draftProducts = []; // Lista de productos acumulados para el movimiento
 
     // Cantidades: kg, g, litro y ml admiten decimales; el resto se cuenta en piezas enteras
     const UNIDADES_DECIMALES = ['kg', 'g', 'litro', 'ml'];
@@ -32,7 +31,6 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         initResumen();
-        renderDraftTable();
         initProductoSelector();
     });
 
@@ -71,6 +69,7 @@
     function setTipo(tipo) {
         tipoActual = tipo;
         renderMotivos();
+        initProductoSelector();   // un producto nuevo solo se puede crear con una Entrada
         const btnEntrada = document.getElementById('btnToggleEntrada');
         const btnSalida = document.getElementById('btnToggleSalida');
         const sumBadge = document.getElementById('sumTipoBadge');
@@ -200,7 +199,7 @@
             return b.includes(bodega) || bodega.includes(b);
         });
 
-        // Solo se muestran los productos del tipo elegido (Herramienta / Insumo)
+        // Solo se muestran los productos del tipo elegido
         const prodsTipo = prods.filter(p => (p.categoria || 'Herramienta') === tipoProductoActual);
         const listToDisplay = prodsTipo;
 
@@ -210,14 +209,18 @@
             opt.dataset.nombre = p.nombre;
             opt.dataset.stock = p.cantidad;
             opt.dataset.unidad = p.unidad_medida || 'unidad';
-            opt.textContent = `${p.nombre} (Stock: ${p.cantidad} ${p.unidad_medida || 'unidad'})`;
+            opt.textContent = `${p.nombre} (Stock: ${fmt(p.cantidad)} ${p.unidad_medida || 'unidad'})`;
             sel.appendChild(opt);
         });
 
-        const optManual = document.createElement('option');
-        optManual.value = '__manual__';
-        optManual.textContent = '+ Escribir otro producto...';
-        sel.appendChild(optManual);
+        if (tipoActual === 'Entrada') {
+            const optManual = document.createElement('option');
+            optManual.value = '__manual__';
+            optManual.textContent = '+ Escribir otro producto...';
+            sel.appendChild(optManual);
+        }
+        const wrapAnterior = document.getElementById('seccionNuevoProductoTexto');
+        if (wrapAnterior) wrapAnterior.style.display = 'none';
 
         sel.onchange = () => {
             const wrapManual = document.getElementById('seccionNuevoProductoTexto');
@@ -236,31 +239,35 @@
     }
 
     // =========================================================================
-    // LISTA DE PRODUCTOS A REGISTRAR (RESUMEN INFERIOR)
+    // PRODUCTO DEL FORMULARIO
     // =========================================================================
-    function agregarProductoADraft() {
+    // Lee y valida el producto escrito en el formulario. No lo guarda en ninguna parte ni borra nada:
+    // si falta algo, se avisa y el formulario queda como estaba.
+    function leerProducto() {
         const selProducto = document.getElementById('selectProducto');
         const inputManual = document.getElementById('inputNombreProductoManual');
         const inputCantidad = document.getElementById('inputCantidad');
-        const inputObservaciones = document.getElementById('inputObservaciones');
+        const observaciones = (document.getElementById('inputObservaciones')?.value || '').trim();
+        const avisar = (titulo, texto, campo, icono = 'warning') => {
+            Swal.fire({ icon: icono, title: titulo, text: texto, confirmButtonColor: '#286043' });
+            campo?.focus();
+            return null;
+        };
 
         let prodId = null;
         let nombre = '';
-        let stockDisponible = 9999;
+        let stockDisponible = 0;
         let unidad = 'unidad';
+        let stockMinimo = null;   // solo se pide para un producto nuevo
+        const inputMinimo = document.getElementById('inputStockMinimoManual');
 
         if (selProducto.value === '__manual__') {
-            nombre = inputManual ? inputManual.value.trim() : '';
+            stockMinimo = parseFloat(inputMinimo?.value);
+            nombre = (inputManual?.value || '').trim();
+            unidad = document.getElementById('selectUnidadProductoManual')?.value || 'unidad';
             if (/\d/.test(nombre)) {
                 validarTextoSinNumerosMov(inputManual, 'errorMovProducto');
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Nombre inválido',
-                    text: 'El nombre del producto no puede contener números, solo letras.',
-                    confirmButtonColor: '#286043'
-                });
-                if (inputManual) inputManual.focus();
-                return;
+                return avisar('Nombre inválido', 'El nombre del producto no puede contener números, solo letras.', inputManual);
             }
         } else if (selProducto.value) {
             prodId = selProducto.value;
@@ -271,115 +278,36 @@
         }
 
         if (!nombre) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Selecciona un producto',
-                text: 'Por favor selecciona o escribe el producto que deseas agregar.',
-                confirmButtonColor: '#286043'
-            });
-            return;
+            return avisar('Selecciona un producto', 'Selecciona o escribe el producto del movimiento.', selProducto);
         }
-
         const cantidad = parseFloat(inputCantidad.value);
         if (!cantidad || cantidad <= 0) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Cantidad inválida',
-                text: 'Ingresa una cantidad mayor a 0.',
-                confirmButtonColor: '#286043'
-            });
-            inputCantidad.focus();
-            return;
+            return avisar('Cantidad inválida', 'Ingresa una cantidad mayor a 0.', inputCantidad);
         }
-
         if (!admiteDecimales(unidad) && cantidad % 1 !== 0) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Cantidad inválida',
-                text: `"${nombre}" se cuenta en piezas enteras (${unidad}). Usa números sin decimales.`,
-                confirmButtonColor: '#286043'
-            });
-            inputCantidad.focus();
-            return;
+            return avisar('Cantidad inválida', `"${nombre}" se cuenta en piezas enteras (${unidad}). Usa números sin decimales.`, inputCantidad);
         }
-
-        const bodega = getBodegaActual();
+        if (stockMinimo !== null && (isNaN(stockMinimo) || stockMinimo < 0 || (!admiteDecimales(unidad) && stockMinimo % 1 !== 0))) {
+            return avisar('Stock mínimo inválido', `Indica el stock mínimo del producto nuevo (0 o más${admiteDecimales(unidad) ? '' : ', sin decimales'}).`, inputMinimo);
+        }
         if (tipoActual === 'Salida' && prodId && cantidad > stockDisponible) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Stock insuficiente',
-                text: `Solo hay ${fmt(stockDisponible)} ${unidad} disponibles de "${nombre}" en ${bodega}.`,
-                confirmButtonColor: '#286043'
-            });
-            return;
+            return avisar('Stock insuficiente', `Solo hay ${fmt(stockDisponible)} ${unidad} disponibles de "${nombre}" en ${getBodegaActual()}.`, inputCantidad, 'error');
         }
 
-        const obs = inputObservaciones ? inputObservaciones.value.trim() : '';
-
-        // Agregar al arreglo
-        draftProducts.push({
-            id: Date.now() + Math.random(),
+        return {
             inventario_id: prodId,
             nombre: nombre,
             categoria: tipoProductoActual,
+            unidad_medida: unidad,
+            stock_minimo: stockMinimo,
             cantidad: cantidad,
-            observaciones: obs || `${tipoActual} de bodega`,
-            stockDisponible: stockDisponible,
-            unidad: unidad
-        });
-
-        // Limpiar inputs de producto para el siguiente
-        selProducto.value = '';
-        if (inputManual) inputManual.value = '';
-        const wrapManual = document.getElementById('seccionNuevoProductoTexto');
-        if (wrapManual) wrapManual.style.display = 'none';
-        inputCantidad.value = '';
-        if (inputObservaciones) inputObservaciones.value = '';
-
-        renderDraftTable();
-    }
-
-    function removeDraftItem(index) {
-        draftProducts.splice(index, 1);
-        renderDraftTable();
-    }
-
-    function renderDraftTable() {
-        const tbody = document.getElementById('draftTableBody');
-        if (!tbody) return;
-
-        tbody.innerHTML = '';
-
-        if (draftProducts.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="3" style="text-align: center; padding: 1.75rem 1rem; color: #94a3b8; font-size: 0.85rem;">
-                        <i class="fa-solid fa-cart-flatbed" style="font-size: 1.4rem; display: block; margin-bottom: 6px; opacity: 0.6;"></i>
-                        No hay productos agregados todavía.<br>Selecciona un producto y cantidad arriba y pulsa <strong>"+ Agregar producto"</strong>.
-                    </td>
-                </tr>
-            `;
-            return;
-        }
-
-        draftProducts.forEach((item, idx) => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td style="font-weight: 700; color: #111827;">${item.nombre}</td>
-                <td style="text-align: center; font-weight: 800; color: #111827;">${fmt(item.cantidad)} <span style="font-weight:600; color:#64748b; font-size:0.78rem;">${item.unidad && item.unidad !== 'unidad' ? item.unidad : ''}</span></td>
-                <td style="text-align: center;">
-                    <button type="button" class="mov-btn-trash-sm" title="Quitar este producto" onclick="window.MovimientosApp.removeDraftItem(${idx})">
-                        <i class="fa-regular fa-trash-can"></i>
-                    </button>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
+            observaciones: observaciones || `${tipoActual} de bodega`
+        };
     }
 
     function limpiarFormulario() {
         document.getElementById('formMovimiento').reset();
-        document.getElementById('inputFecha').value = new Date().toISOString().split('T')[0];
+        document.getElementById('inputFecha').value = hoyLocal();
         motivoActual = '';
         tipoProductoActual = 'Herramienta';
         document.querySelectorAll('#tipoProductoGroup .mov-chip').forEach(chip => {
@@ -389,39 +317,17 @@
         });
         setTipo('Salida');
         handleBodegaChange(document.getElementById('selectBodega').value);
-        draftProducts = [];
-        renderDraftTable();
     }
 
     // =========================================================================
     // REGISTRO DEL MOVIMIENTO (BOTÓN "REGISTRAR MOVIMIENTO")
     // =========================================================================
     async function submitMovimiento() {
-        // Si hay datos en los inputs superiores y no se ha pulsado "+ Agregar producto", agregarlo automáticamente
-        const selProducto = document.getElementById('selectProducto');
-        const inputCantidad = document.getElementById('inputCantidad');
-
-        // Sin tarjeta de resumen: el producto del formulario se agrega directamente al movimiento
-        if (selProducto && selProducto.value && inputCantidad && parseFloat(inputCantidad.value) > 0) {
-            agregarProductoADraft();
-            if (draftProducts.length === 0) return; // la validación ya mostró el aviso
-        }
-
         if (!motivoActual) {
             Swal.fire({
                 icon: 'warning',
                 title: 'Selecciona el motivo',
                 text: `Indica el motivo de la ${tipoActual.toLowerCase()} marcando una de las opciones.`,
-                confirmButtonColor: '#286043'
-            });
-            return;
-        }
-
-        if (draftProducts.length === 0) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Sin productos',
-                text: 'Selecciona un producto y escribe la cantidad para registrar el movimiento.',
                 confirmButtonColor: '#286043'
             });
             return;
@@ -453,6 +359,9 @@
             }
         }
 
+        const producto = leerProducto();
+        if (!producto) return;
+
         const fecha = document.getElementById('inputFecha').value;
         const bodega = getBodegaActual();
         const tipo = tipoActual;
@@ -463,13 +372,7 @@
             tipo: tipo,
             motivo: motivoActual,
             observaciones: '',
-            productos: draftProducts.map(p => ({
-                inventario_id: p.inventario_id,
-                nombre: p.nombre,
-                categoria: p.categoria || 'Herramienta',
-                cantidad: p.cantidad,
-                observaciones: p.observaciones || `${tipo} de bodega`
-            }))
+            productos: [producto]
         };
 
         const btnSubmit = document.getElementById('btnSubmitMovimiento');
@@ -493,13 +396,15 @@
                 throw new Error(data.message || 'Error al procesar el registro.');
             }
 
-            // Éxito: Notificar
+            // Éxito: Notificar (y avisar si algo quedó por acabarse)
+            const avisos = data.avisos || [];
             Swal.fire({
-                icon: 'success',
+                icon: avisos.length ? 'warning' : 'success',
                 title: '¡Movimiento Registrado!',
-                html: `Se generó la factura <strong>N.° ${data.movimiento.numero_comprobante}</strong> correctamente.<br>El inventario ha sido actualizado.`,
+                html: `Se generó la factura <strong>N.° ${data.movimiento.numero_comprobante}</strong> correctamente.<br>El inventario ha sido actualizado.${window.apHtmlAvisos?.(avisos) || ''}`,
                 confirmButtonColor: '#286043'
             });
+            window.apRefrescarCampana?.();
 
             // Actualizar comprobante actual y mostrar la factura
             comprobanteActual = data.movimiento;
@@ -507,9 +412,21 @@
             renderFactura(data.movimiento);
             renderHistorialTable();
 
-            // Limpiar formulario y borrador para el siguiente movimiento
-            draftProducts = [];
-            renderDraftTable();
+            // El stock mostrado en la lista queda al día
+            (data.movimiento.detalles || []).forEach(d => {
+                const item = productos.find(x => String(x.id) === String(d.inventario_id));
+                if (item) item.cantidad = d.stock_nuevo;
+                else productos.push({ id: d.inventario_id, nombre: d.producto_nombre, categoria: producto.categoria, bodega, unidad_medida: d.unidad, cantidad: d.stock_nuevo });
+            });
+            initProductoSelector();
+
+            // Limpiar el formulario para el siguiente movimiento
+            const unidadNueva = document.getElementById('selectUnidadProductoManual');
+            if (unidadNueva) unidadNueva.value = 'unidad';
+            const nombreManual = document.getElementById('inputNombreProductoManual');
+            if (nombreManual) nombreManual.value = '';
+            const minimoManual = document.getElementById('inputStockMinimoManual');
+            if (minimoManual) minimoManual.value = '5';
             document.getElementById('inputCantidad').value = '';
             document.getElementById('inputObservaciones').value = '';
             document.getElementById('selectProducto').value = '';
@@ -568,7 +485,7 @@
             }
 
             const badgeClass = h.tipo === 'Entrada' ? 'entrada' : 'salida';
-            const total = h.total_unidades || h.total_productos || (h.detalles ? h.detalles.length : 0);
+            const total = h.total_productos || (h.detalles ? h.detalles.length : 0);
 
             tr.innerHTML = `
                 <td style="font-weight: 600;">${fechaStr}</td>
@@ -631,6 +548,7 @@
         const elBodega = document.getElementById('invBodegaText');
         const elUsuario = document.getElementById('invUsuarioText');
         const elTotal = document.getElementById('invTotalProductosNum');
+        const elMotivo = document.getElementById('invMotivoText');
         const elSig = document.getElementById('invSigName');
         const tbody = document.getElementById('invoiceTableBody');
 
@@ -644,11 +562,12 @@
         }
         if (elFecha) elFecha.textContent = fechaStr;
         if (elBodega) elBodega.textContent = comp.bodega;
+        if (elMotivo) elMotivo.textContent = comp.motivo || '—';
         if (elUsuario) elUsuario.textContent = comp.responsable || config.responsableDefault || '—';
         if (elSig) elSig.textContent = comp.responsable || config.responsableDefault || '—';
 
-        const total = comp.total_unidades || comp.total_productos || (comp.detalles ? comp.detalles.reduce((acc, d) => acc + parseFloat(d.cantidad || 0), 0) : 0);
-        if (elTotal) elTotal.textContent = fmt(total);
+        const total = comp.total_productos || (comp.detalles ? comp.detalles.length : 0);
+        if (elTotal) elTotal.textContent = total;
 
         if (tbody) {
             tbody.innerHTML = '';
@@ -663,7 +582,7 @@
                 tr.innerHTML = `
                     <td style="color: #64748b; font-weight: 700;">${idx + 1}</td>
                     <td style="font-weight: 700; color: #111827;">${det.producto_nombre}</td>
-                    <td style="font-weight: 800; color: #111827;">${fmt(det.cantidad)}</td>
+                    <td style="font-weight: 800; color: #111827;">${fmt(det.cantidad)} ${det.unidad || ''}</td>
                     <td style="color: #4b5563;">${det.observaciones || (comp.tipo + ' de bodega')}</td>
                 `;
                 tbody.appendChild(tr);
@@ -716,7 +635,9 @@
         const posTotalItems = document.getElementById('posTotalItems');
         const posTotalUnidades = document.getElementById('posTotalUnidades');
         const tbody = document.getElementById('posTicketTableBody');
+        const posMotivo = document.getElementById('posMotivo');
 
+        if (posMotivo) posMotivo.textContent = comp.motivo || '—';
         if (posNum) posNum.textContent = comp.numero_comprobante || '0001-2026';
         if (posTipo) {
             posTipo.textContent = (comp.tipo || 'SALIDA').toUpperCase();
@@ -735,10 +656,15 @@
 
         const detalles = comp.detalles || [];
         const totalItems = detalles.length;
-        const totalUnidades = comp.total_unidades || comp.total_productos || detalles.reduce((acc, d) => acc + parseFloat(d.cantidad || 0), 0);
+        // Solo se suma cuando todo está en la misma unidad (no se mezclan kilos con piezas)
+        const unidades = [...new Set(detalles.map(d => d.unidad || 'unidad'))];
+        const suma = detalles.reduce((acc, d) => acc + parseFloat(d.cantidad || 0), 0);
 
         if (posTotalItems) posTotalItems.textContent = totalItems;
-        if (posTotalUnidades) posTotalUnidades.textContent = fmt(totalUnidades);
+        if (posTotalUnidades) {
+            posTotalUnidades.textContent = unidades.length === 1 ? `${fmt(suma)} ${unidades[0]}` : '';
+            posTotalUnidades.closest('.pos-total-row').style.display = unidades.length === 1 ? '' : 'none';
+        }
 
         if (tbody) {
             tbody.innerHTML = '';
@@ -750,7 +676,7 @@
             detalles.forEach(d => {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td style="font-weight: 800; text-align: center;">${fmt(d.cantidad)}</td>
+                    <td style="font-weight: 800; text-align: center;">${fmt(d.cantidad)} ${d.unidad || ''}</td>
                     <td style="font-weight: 700; word-break: break-word;">${d.producto_nombre}</td>
                     <td style="text-align: right; font-size: 9px; color: #4b5563;">${d.observaciones || (comp.tipo + ' bodega')}</td>
                 `;
@@ -949,8 +875,6 @@
         setTipoProducto,
         handleFechaChange,
         handleBodegaChange,
-        agregarProductoADraft,
-        removeDraftItem,
         limpiarFormulario,
         submitMovimiento,
         seleccionarMovimiento,

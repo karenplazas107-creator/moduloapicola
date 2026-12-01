@@ -1,11 +1,11 @@
-@extends('apicola::Admin.layout')
+@extends(($esAprendiz ?? false) ? 'apicola::Aprendiz.layout' : 'apicola::Admin.layout')
 
-@section('title', 'Inspección • ' . ($selectedColmena ?: 'Colmenas') . ' • SENA APÍCOLA')
+@section('title', 'Inspección • ' . ($selectedColmena ?: 'Colmenas') . ' • Unidad Apícola')
 
 @section('breadcrumb')
-    <a href="{{ route('apicola.admin.colmenas.index') }}">Colmenas</a>
+    <a href="{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.colmenas.index' : 'apicola.admin.colmenas.index') }}">Colmenas</a>
     <span>/</span>
-    <span style="font-weight: 700; color: #059669;" id="currentColmenaCode">{{ $selectedColmena ?: 'Sin colmena' }}</span>
+    <span style="font-weight: 700; color: #059669;" id="currentColmenaCode">{{ $selectedColmena ?: 'Todas las colmenas' }}</span>
     <span>/</span>
     <span class="active-page">Inspección</span>
 @endsection
@@ -20,7 +20,7 @@
 @endsection
 
 @section('content')
-    <!-- Encabezado de la vista con perfil apicultor -->
+    <!-- Encabezado de la vista -->
     <div class="ap-view-header-row">
         <div>
             <span class="ap-view-subtitle-tag">
@@ -35,7 +35,7 @@
         <div class="ap-metric-card border-green">
             <div class="ap-metric-card-title">INSPECCIONES REGISTRADAS</div>
             <div class="ap-metric-card-num" id="metricTotalVisitas">0</div>
-            <div class="ap-metric-card-sub" id="metricColmenaSub">{{ $selectedColmena ? 'Colmena ' . $selectedColmena : 'Colmenas registradas' }}</div>
+            <div class="ap-metric-card-sub" id="metricColmenaSub">{{ $selectedColmena ? 'Colmena ' . $selectedColmena : 'Todas las colmenas' }}</div>
         </div>
 
         <div class="ap-metric-card border-amber">
@@ -55,7 +55,7 @@
     <div class="ap-list-section">
         <div class="ap-list-top-bar" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:1rem;">
             <div>
-                <h2 class="ap-list-title" id="historyColmenaTitle">{{ $selectedColmena ? 'Historial de la colmena ' . $selectedColmena : 'Historial de inspecciones' }}</h2>
+                <h2 class="ap-list-title" id="historyColmenaTitle">{{ $selectedColmena ? 'Historial de la colmena ' . $selectedColmena : 'Inspecciones de todas las colmenas' }}</h2>
                 <p class="ap-list-desc">Una fila por cada visita realizada.</p>
             </div>
 
@@ -63,16 +63,12 @@
             <div style="display:flex; align-items:center; gap:8px;">
                 <label class="ap-field-label" style="margin-bottom:0;" for="selectChangeColmena">Cambiar colmena:</label>
                 <select id="selectChangeColmena" class="ap-filter-select" onchange="changeActiveColmena(this.value)">
-                    @if(isset($colmenas) && count($colmenas) > 0)
-                        @foreach($colmenas as $colm)
-                            @php $cCode = $colm->code ?? $colm->codigo ?? $colm->nombre_colmena; @endphp
-                            <option value="{{ $cCode }}" {{ $selectedColmena == $cCode ? 'selected' : '' }}>
-                                {{ $cCode }} ({{ $colm->apiario_name ?? 'Apiario SENA' }})
-                            </option>
-                        @endforeach
-                    @else
-                        <option value="">Sin colmenas registradas</option>
-                    @endif
+                    <option value="" {{ $selectedColmena === '' ? 'selected' : '' }}>Todas las colmenas</option>
+                    @foreach($colmenas as $colm)
+                        <option value="{{ $colm->code }}" {{ $selectedColmena == $colm->code ? 'selected' : '' }}>
+                            {{ $colm->code }} ({{ $colm->apiario_name ?? 'Apiario' }})
+                        </option>
+                    @endforeach
                 </select>
             </div>
         </div>
@@ -105,6 +101,7 @@
                         <tr>
                             <th>FECHA</th>
                             <th>N.° REGISTRO</th>
+                            <th>COLMENA</th>
                             <th>ESTADO</th>
                             <th>PRESENCIA DE MIEL</th>
                             <th>ENFERMEDADES</th>
@@ -145,16 +142,11 @@
                 <form id="formVisita" onsubmit="saveVisitaForm(event)">
                     <input type="hidden" id="modalVisitaId" value="">
 
-                    <!-- Fila 1: Fecha, Colmena, Responsable -->
-                    <div class="ap-coords-row cols-2" style="margin-bottom: 0.6rem; gap: 10px;">
-                        <div>
-                            <label class="ap-field-label" for="modalVisitaFecha">FECHA</label>
-                            <input type="date" id="modalVisitaFecha" class="ap-field-input" value="" required onclick="try{this.showPicker()}catch(e){}" style="cursor: pointer;">
-                        </div>
-                        <div>
-                            <label class="ap-field-label" for="modalVisitaColmena">COLMENA</label>
-                            <input type="text" id="modalVisitaColmena" class="ap-field-input" placeholder="Ej: COL-001" value="{{ $selectedColmena ?? '' }}" required>
-                        </div>
+                    @include('apicola::components.selector-colmena', ['id' => 'modalVisitaColmena', 'colmenas' => $colmenas])
+
+                    <div class="ap-form-field" style="margin-bottom: 0.9rem;">
+                        <label class="ap-field-label" for="modalVisitaFecha">FECHA</label>
+                        <input type="date" id="modalVisitaFecha" class="ap-field-input" value="" required onclick="try{this.showPicker()}catch(e){}" style="cursor: pointer;">
                     </div>
 
                     <!-- Sección: Información de la colmena -->
@@ -266,7 +258,7 @@
                         <div id="wrapperColorMarcaOtro" style="display: none; margin-top: 0.6rem;">
                             <label class="ap-field-label" style="font-size: 0.78rem; color: #047857; margin-bottom: 4px;">ESPECIFICAR OTRO COLOR DE LA REINA</label>
                             <div style="display: flex; gap: 8px;">
-                                <input type="text" id="modalVisitaColorMarcaOtro" class="ap-field-input" placeholder="Ej: Naranja, Plateado, Rosado..." maxlength="50" oninput="validarTextoSinNumerosVisita(this, 'errorColorMarcaOtro')" onkeydown="if(event.key==='Enter'){event.preventDefault(); agregarColorMarcaCustom();}">
+                                <input data-solo-letras type="text" id="modalVisitaColorMarcaOtro" class="ap-field-input" placeholder="Ej: Naranja, Plateado, Rosado..." maxlength="50" oninput="validarTextoSinNumerosVisita(this, 'errorColorMarcaOtro')" onkeydown="if(event.key==='Enter'){event.preventDefault(); agregarColorMarcaCustom();}">
                                 <button type="button" class="ap-btn-add-mini" onclick="agregarColorMarcaCustom()" title="Agregar color">
                                     <i class="fas fa-plus"></i> Agregar
                                 </button>
@@ -320,7 +312,7 @@
                             <i class="fas fa-virus"></i> Nombre de la nueva enfermedad:
                         </label>
                         <div style="display: flex; gap: 8px;">
-                            <input type="text" id="inputNuevaEnfermedadTexto" class="ap-field-input" maxlength="100" placeholder="Ej: Nosema, Polilla de la cera, Micosis..." style="flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosVisita(this, 'errorNuevaEnfermedad')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevaEnfermedad();}">
+                            <input data-solo-letras type="text" id="inputNuevaEnfermedadTexto" class="ap-field-input" maxlength="100" placeholder="Ej: Nosema, Polilla de la cera, Micosis..." style="flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosVisita(this, 'errorNuevaEnfermedad')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevaEnfermedad();}">
                             <button type="button" onclick="confirmarNuevaEnfermedad()" style="background: #047857; color: #ffffff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 0.84rem; font-weight: 800; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-plus"></i> Agregar
                             </button>
@@ -390,7 +382,7 @@
                             <i class="fas fa-tools"></i> Nombre de la nueva labor:
                         </label>
                         <div style="display: flex; gap: 8px;">
-                            <input type="text" id="inputNuevaLaborTexto" class="ap-field-input" placeholder="Ej: Cosecha, Ahumado, Mantenimiento..." style="flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosVisita(this, 'errorNuevaLabor')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevaLabor();}">
+                            <input data-solo-letras type="text" id="inputNuevaLaborTexto" class="ap-field-input" placeholder="Ej: Cosecha, Ahumado, Mantenimiento..." style="flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosVisita(this, 'errorNuevaLabor')" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevaLabor();}">
                             <button type="button" onclick="confirmarNuevaLabor()" style="background: #047857; color: #ffffff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 0.84rem; font-weight: 800; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-plus"></i> Agregar
                             </button>
@@ -501,7 +493,7 @@
                         <i class="fas fa-plus-circle" style="color: #059669;"></i> Nombre de la nueva enfermedad:
                     </label>
                     <div style="display: flex; gap: 10px;">
-                        <input type="text" id="inputNuevaEnfermedadCatalogo" class="ap-field-input" placeholder="Ej: Nosema, Polilla de la cera, Micosis..." maxlength="100" style="flex: 1; padding: 10px 14px; border-radius: 10px; border: 1.5px solid #10b981; font-size: 0.92rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosVisita(this, 'errorNuevaEnfermedadCatalogo')" onkeydown="if(event.key==='Enter'){event.preventDefault(); guardarNuevaEnfermedadCatalogo();}">
+                        <input data-solo-letras type="text" id="inputNuevaEnfermedadCatalogo" class="ap-field-input" placeholder="Ej: Nosema, Polilla de la cera, Micosis..." maxlength="100" style="flex: 1; padding: 10px 14px; border-radius: 10px; border: 1.5px solid #10b981; font-size: 0.92rem; color: #0f172a; background: #ffffff;" oninput="validarTextoSinNumerosVisita(this, 'errorNuevaEnfermedadCatalogo')" onkeydown="if(event.key==='Enter'){event.preventDefault(); guardarNuevaEnfermedadCatalogo();}">
                         <button type="button" id="btnGuardarEnfermedadCatalogo" onclick="guardarNuevaEnfermedadCatalogo()" class="ap-btn-solid-green" style="padding: 10px 20px; font-weight: 800; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;">
                             <i class="fas fa-plus"></i> Registrar
                         </button>
@@ -541,15 +533,16 @@
 <script>
     window.InspeccionConfig = {
         usuario: @json(\Modules\Apicola\Entities\Responsable::delUsuario()),
+        soloRegistro: @json($esAprendiz ?? false),
         activeColmena: "{{ $selectedColmena ?? '' }}",
         inspeccionesList: @json($visitasInit ?? []),
         produccionResumen: @json($produccionResumen ?? []),
-        produccionBaseUrl: "{{ url('apicola/colmenas') }}",
+        produccionBaseUrl: "{{ url(($esAprendiz ?? false) ? 'apicola/aprendiz/colmenas' : 'apicola/colmenas') }}",
         enfermedadesList: @json($enfermedades ?? []),
         enfermedadesNombres: @json($enfermedadesDisponibles ?? []),
-        storeUrl: "{{ route('apicola.admin.inspecciones.store') }}",
-        baseUrl: "{{ url('apicola/inspecciones') }}",
-        enfermedadesUrl: "{{ route('apicola.admin.enfermedades.index') }}",
+        storeUrl: "{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.inspecciones.store' : 'apicola.admin.inspecciones.store') }}",
+        baseUrl: "{{ url(($esAprendiz ?? false) ? 'apicola/aprendiz/inspecciones' : 'apicola/inspecciones') }}",
+        enfermedadesUrl: "{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.enfermedades.index' : 'apicola.admin.enfermedades.index') }}",
         csrfToken: "{{ csrf_token() }}"
     };
 </script>

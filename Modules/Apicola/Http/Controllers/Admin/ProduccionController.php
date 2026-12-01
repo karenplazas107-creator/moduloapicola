@@ -31,8 +31,9 @@ class ProduccionController extends Controller
     protected function render(?string $selected, bool $aprendiz = false)
     {
         $colmenas = Colmena::with('apiario')->orderBy('code', 'asc')->get();
-        if ($selected === null) {
-            $selected = $colmenas->first()->code ?? '';
+        $selected = (string) $selected;   // vacío = todas las colmenas
+        if ($selected !== '' && !$colmenas->contains('code', $selected)) {
+            abort(404, "La colmena {$selected} no existe.");
         }
 
         $produccionesInit = $this->listado();
@@ -130,13 +131,14 @@ class ProduccionController extends Controller
         $v = $this->reglas($request);
         $colmena = Colmena::where('code', $v['colmena_code'])->firstOrFail();
 
-        // No se registra producción en colmenas inactivas ni en apiarios desactivados
-        if ($motivoBloqueo = $colmena->motivoNoRegistrable()) {
+        // No se registra producción en colmenas inactivas, en apiarios desactivados ni antes de la instalación
+        if ($motivoBloqueo = $colmena->motivoNoRegistrable() ?? $colmena->motivoFechaAnterior($v['fecha'])) {
             return response()->json(['success' => false, 'message' => $motivoBloqueo], 422);
         }
 
         $produccion = Produccion::create([
             'colmena_id' => $colmena->id,
+            'apiario_id' => $colmena->apiarioIdEnFecha($v['fecha']),
             'fecha' => $v['fecha'],
             'miel_kg' => $v['miel_kg'],
             'responsable' => Responsable::delUsuario(),
@@ -164,8 +166,14 @@ class ProduccionController extends Controller
             return response()->json(['success' => false, 'message' => $motivoBloqueo], 422);
         }
 
+        $cambioDeFecha = $colmena->id !== $produccion->colmena_id || substr($v['fecha'], 0, 10) !== $produccion->fecha->format('Y-m-d');
+        if ($cambioDeFecha && ($motivoFecha = $colmena->motivoFechaAnterior($v['fecha']))) {
+            return response()->json(['success' => false, 'message' => $motivoFecha], 422);
+        }
+
         $produccion->update([
             'colmena_id' => $colmena->id,
+            'apiario_id' => $colmena->apiarioIdEnFecha($v['fecha']),
             'fecha' => $v['fecha'],
             'miel_kg' => $v['miel_kg'],
             'observaciones' => $v['observaciones'] ?? null,

@@ -1,6 +1,6 @@
 @extends(($esAprendiz ?? false) ? 'apicola::Aprendiz.layout' : 'apicola::Admin.layout')
 
-@section('title', 'Producción • ' . ($selected ?: 'Colmenas') . ' • SENA APÍCOLA')
+@section('title', 'Producción • ' . ($selected ?: 'Colmenas') . ' • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.colmenas.index' : 'apicola.admin.colmenas.index') }}">Colmenas</a>
@@ -43,7 +43,7 @@
 
         <div class="ap-metric-card border-amber">
             <div class="ap-metric-card-title">MIEL ACUMULADA</div>
-            <div class="ap-metric-card-num" id="metricMielTotal">0,0</div>
+            <div class="ap-metric-card-num" id="metricMielTotal">0</div>
             <div class="ap-metric-card-sub">Kilogramos en el período</div>
         </div>
 
@@ -115,7 +115,7 @@
 
             <div class="ap-table-footer-row">
                 <div id="produccionesSummaryText">0 producciones registradas</div>
-                <div id="mielHarvestSummaryText" style="font-weight: 700; color: #0f172a;">Total cosechado: 0,0 kg</div>
+                <div id="mielHarvestSummaryText" style="font-weight: 700; color: #0f172a;">Total cosechado: 0 kg</div>
             </div>
         </div>
 
@@ -150,27 +150,17 @@
                 <form id="formProduccion" onsubmit="saveProduccionForm(event)">
                     <input type="hidden" id="modalProduccionId" value="">
 
+                    @include('apicola::components.selector-colmena', ['id' => 'modalProduccionColmena', 'colmenas' => $colmenas])
+
                     <div class="ap-coords-row cols-2" style="margin-bottom: 0.9rem; gap: 10px;">
-                        <div>
-                            <label class="ap-field-label" for="modalProduccionColmena">COLMENA</label>
-                            <select id="modalProduccionColmena" class="ap-field-input" required style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.90rem; color: #0f172a; background: #ffffff;">
-                                @foreach($colmenas as $colm)
-                                    @php $bloqueo = $colm->motivoNoRegistrable(); @endphp
-                                    <option value="{{ $colm->code }}" {{ $bloqueo ? 'disabled' : '' }}>
-                                        {{ $colm->code }}{{ $colm->status === 'Inactiva' ? ' (Inactiva)' : ($bloqueo ? ' (apiario desactivado)' : '') }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
                         <div>
                             <label class="ap-field-label" for="modalProduccionFecha">FECHA</label>
                             <input type="date" id="modalProduccionFecha" class="ap-field-input" value="" max="{{ date('Y-m-d') }}" required onclick="try{this.showPicker()}catch(e){}" style="cursor: pointer;">
                         </div>
-                    </div>
-
-                    <div class="ap-form-field" style="margin-bottom: 0.9rem;">
-                        <label class="ap-field-label" for="modalProduccionMiel">MIEL COSECHADA (KG)</label>
-                        <input type="number" id="modalProduccionMiel" class="ap-field-input" min="0.1" step="0.1" placeholder="Ej: 4.5" required>
+                        <div>
+                            <label class="ap-field-label" for="modalProduccionMiel">MIEL COSECHADA (KG)</label>
+                            <input type="number" id="modalProduccionMiel" class="ap-field-input" min="0.01" step="0.01" placeholder="Ej: 4.25" required>
+                        </div>
                     </div>
 
                     <div class="ap-form-field" style="margin-bottom: 1.25rem;">

@@ -31,7 +31,7 @@ Route::get('apicola', function () {
     // Cifras de la portada: se calculan solas a partir de lo registrado en el sistema
     $stats = [
         'apiarios' => \Modules\Apicola\Entities\Apiario::activos()->count(),
-        'colmenas' => \Modules\Apicola\Entities\Colmena::where('status', '!=', 'Inactiva')->count(),
+        'colmenas' => \Modules\Apicola\Entities\Colmena::enUso()->count(),
     ];
 
     return view('apicola::welcome', compact('stats'));
@@ -69,7 +69,7 @@ Route::prefix('apicola')->middleware(['auth', 'apicola.admin'])->group(function 
 
     // Módulo de Colmenas
     Route::post('colmenas/{id}/toggle-status', [ColmenaController::class, 'toggleStatus'])->name('apicola.admin.colmenas.toggle-status');
-    Route::resource('colmenas', ColmenaController::class)->names('apicola.admin.colmenas');
+    Route::resource('colmenas', ColmenaController::class)->except(['create', 'edit'])->names('apicola.admin.colmenas');
 
     // Submódulo de Producción (cosechas de miel por colmena)
     Route::get('producciones', [\Modules\Apicola\Http\Controllers\Admin\ProduccionController::class, 'index'])->name('apicola.admin.producciones.index');
@@ -110,13 +110,12 @@ Route::prefix('apicola')->middleware(['auth', 'apicola.admin'])->group(function 
     Route::get('inventario/movimientos', [InventarioController::class, 'movimientosIndex'])->name('apicola.admin.inventario.movimientos.index');
     Route::post('inventario/movimientos', [InventarioController::class, 'movimientosStore'])->name('apicola.admin.inventario.movimientos.store');
     Route::get('inventario/movimientos/{id}', [InventarioController::class, 'movimientosShow'])->name('apicola.admin.inventario.movimientos.show');
-    Route::get('inventario/movimientos/{id}/imprimir', [InventarioController::class, 'movimientosPrint'])->name('apicola.admin.inventario.movimientos.print');
     Route::post('inventario', [InventarioController::class, 'store'])->name('apicola.admin.inventario.store');
+    Route::get('inventario/stock-bajo', [InventarioController::class, 'stockBajo'])->name('apicola.admin.inventario.stock-bajo');
     Route::get('inventario/{id}', [InventarioController::class, 'show'])->name('apicola.admin.inventario.show');
     Route::put('inventario/{id}', [InventarioController::class, 'update'])->name('apicola.admin.inventario.update');
     Route::delete('inventario/{id}', [InventarioController::class, 'destroy'])->name('apicola.admin.inventario.destroy');
     Route::post('inventario/{id}/toggle-status', [InventarioController::class, 'toggleStatus'])->name('apicola.admin.inventario.toggle-status');
-    Route::post('inventario/{id}/movimiento', [InventarioController::class, 'registrarMovimiento'])->name('apicola.admin.inventario.movimiento');
 
     // Módulo de Gestión de Usuarios
     Route::get('usuarios', [UserController::class, 'index'])->name('apicola.admin.usuarios.index');
@@ -131,11 +130,6 @@ Route::prefix('apicola')->middleware(['auth', 'apicola.admin'])->group(function 
     Route::get('reportes', [ReporteController::class, 'index'])->name('apicola.admin.reportes.index');
     Route::get('reportes/preview', [ReporteController::class, 'previewData'])->name('apicola.admin.reportes.preview');
     Route::get('reportes/excel', [ReporteController::class, 'exportExcel'])->name('apicola.admin.reportes.excel');
-    Route::get('reportes/pdf', [ReporteController::class, 'exportPdf'])->name('apicola.admin.reportes.pdf');
-});
-
-Route::middleware(['auth', 'apicola.admin'])->group(function () {
-    Route::resource('apicolas', ApicolaController::class)->names('apicola');
 });
 
 // Rutas exclusivas para el rol de Aprendiz (Módulo único: Colmenas)

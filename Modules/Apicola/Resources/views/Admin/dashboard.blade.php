@@ -1,6 +1,6 @@
 @extends('apicola::Admin.layout')
 
-@section('title', 'SENA APÍCOLA • Panel de Administración')
+@section('title', 'Unidad Apícola • Panel de Administración')
 
 @section('breadcrumb')
     <span class="active-page">Inicio</span>
@@ -22,7 +22,7 @@
             </div>
             <div class="ap-hero-texts">
                 <h1>¡Hola, {{ Auth::user()?->person?->first_name ?? (Auth::user()?->name ?? 'Apicultor') }}!</h1>
-                <h2>Bienvenida al sistema de gestión apícola.</h2>
+                <h2>Te damos la bienvenida al sistema de gestión apícola.</h2>
                 <p>Aquí puedes consultar y administrar la información de los apiarios, colmenas, producción e inventario.</p>
             </div>
         </div>
@@ -66,7 +66,7 @@
                     <i class="fas fa-cubes-stacked"></i>
                 </div>
                 <div class="ap-kpi-info">
-                    <span class="ap-kpi-title">Colmenas</span>
+                    <span class="ap-kpi-title">Colmenas en uso</span>
                     <span class="ap-kpi-val">{{ $totalColmenas }}</span>
                 </div>
             </div>
@@ -86,13 +86,13 @@
                 </div>
                 <div class="ap-kpi-info">
                     <span class="ap-kpi-title">Producción de miel</span>
-                    <span class="ap-kpi-val">{{ rtrim(rtrim(number_format($mielTotal, 1, '.', ''), '0'), '.') ?: '0' }} kg</span>
+                    <span class="ap-kpi-val">{{ rtrim(rtrim(number_format($mielTotal, 2, ',', '.'), '0'), ',') ?: '0' }} kg</span>
                 </div>
             </div>
             <div class="ap-kpi-bottom">
                 <span class="ap-kpi-sub-text">en total</span>
                 <span class="ap-kpi-badge up">
-                    <i class="fas fa-plus"></i> {{ rtrim(rtrim(number_format($mielDelMes, 1, '.', ''), '0'), '.') ?: '0' }} kg este mes
+                    <i class="fas fa-plus"></i> {{ rtrim(rtrim(number_format($mielDelMes, 2, ',', '.'), '0'), ',') ?: '0' }} kg este mes
                 </span>
             </div>
         </div>

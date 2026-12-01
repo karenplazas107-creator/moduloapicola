@@ -16,7 +16,8 @@ class ApiarioController extends Controller
      */
     public function index(Request $request)
     {
-        $apiarios = Apiario::withCount('colmenas')->orderBy('id_apiarios', 'asc')->get();
+        // "Colmenas" son las que están en uso (las inactivas no cuentan, igual que en el Inicio)
+        $apiarios = Apiario::withCount(['colmenas' => fn ($q) => $q->where('status', '!=', 'Inactiva')])->orderBy('id_apiarios', 'asc')->get();
 
         $apiariosFormatted = $apiarios->map(function ($item) {
             return [
@@ -28,8 +29,7 @@ class ApiarioController extends Controller
                 'colmenas' => (int) $item->colmenas_count,
                 'colmenasLista' => $this->colmenasLista($item->id_apiarios),
                 'estado' => $item->estado ?? 'Activo',
-                'isSena' => (bool) (stripos($item->nombre_apiario, 'sena') !== false || stripos($item->nombre_apiario, 'angostura') !== false),
-                'notas' => 'Apiario registrado en la base de datos MySQL (tabla apiario).'
+                'isSena' => (bool) (stripos($item->nombre_apiario, 'sena') !== false || stripos($item->nombre_apiario, 'angostura') !== false)
             ];
         });
 
@@ -37,7 +37,7 @@ class ApiarioController extends Controller
             'total' => Apiario::count(),
             'activos' => Apiario::activos()->count(),
             'inactivos' => Apiario::inactivos()->count(),
-            'colmenas' => Colmena::count(),
+            'colmenas' => Colmena::enUso()->count(),
         ];
 
         if ($request->wantsJson() || $request->ajax()) {
@@ -58,13 +58,14 @@ class ApiarioController extends Controller
     {
         try {
             $validated = $request->validate([
-                'nombre_apiario' => ['required', 'string', 'max:100', 'regex:/^[^0-9]+$/u'],
+                'nombre_apiario' => ['required', 'string', 'max:100', 'regex:/^[^0-9]+$/u', \Illuminate\Validation\Rule::unique('apiario', 'nombre_apiario')->whereNull('deleted_at')],
                 'latitud' => 'required|numeric|between:-90,90',
                 'longitud' => 'required|numeric|between:-180,180',
                 'estado' => 'required|string|in:Activo,Inactivo',
                 'colmenas' => 'required|integer|min:0',
             ], [
                 'nombre_apiario.regex' => 'El nombre del apiario es inválido: no puede contener números, solo texto.',
+                'nombre_apiario.unique' => 'Ya existe un apiario con ese nombre.',
                 'latitud.numeric' => 'La latitud es inválida: no puede contener letras, solo números reales.',
                 'latitud.between' => 'La latitud debe estar en un rango geográfico real entre -90 y 90.',
                 'longitud.numeric' => 'La longitud es inválida: no puede contener letras, solo números reales.',
@@ -93,18 +94,17 @@ class ApiarioController extends Controller
                 'responsable' => $apiario->responsable ?? $currentUserName,
                 'lat' => (float) ($apiario->latitud ?? 2.6857),
                 'lng' => (float) ($apiario->longitud ?? -75.3241),
-                'colmenas' => $apiario->colmenas()->count(),
+                'colmenas' => $this->enUso($apiario),
                 'colmenasLista' => $this->colmenasLista($apiario->id_apiarios),
                 'estado' => $apiario->estado,
-                'isSena' => (bool) (stripos($apiario->nombre_apiario, 'sena') !== false || stripos($apiario->nombre_apiario, 'angostura') !== false),
-                'notas' => 'Apiario registrado en la base de datos MySQL (tabla apiario).'
+                'isSena' => (bool) (stripos($apiario->nombre_apiario, 'sena') !== false || stripos($apiario->nombre_apiario, 'angostura') !== false)
             ];
 
             $metrics = [
                 'total' => Apiario::count(),
                 'activos' => Apiario::activos()->count(),
                 'inactivos' => Apiario::inactivos()->count(),
-                'colmenas' => Colmena::count(),
+                'colmenas' => Colmena::enUso()->count(),
             ];
 
             return response()->json([
@@ -138,18 +138,23 @@ class ApiarioController extends Controller
             $oldNombre = $apiario->nombre_apiario;
 
             $validated = $request->validate([
-                'nombre_apiario' => ['required', 'string', 'max:100', 'regex:/^[^0-9]+$/u'],
+                'nombre_apiario' => ['required', 'string', 'max:100', 'regex:/^[^0-9]+$/u', \Illuminate\Validation\Rule::unique('apiario', 'nombre_apiario')->ignore($apiario->id_apiarios, 'id_apiarios')->whereNull('deleted_at')],
                 'latitud' => 'nullable|numeric|between:-90,90',
                 'longitud' => 'nullable|numeric|between:-180,180',
                 'estado' => 'nullable|string|in:Activo,Inactivo',
                 'colmenas' => 'nullable|integer|min:0',
             ], [
                 'nombre_apiario.regex' => 'El nombre del apiario es inválido: no puede contener números, solo texto.',
+                'nombre_apiario.unique' => 'Ya existe un apiario con ese nombre.',
                 'latitud.numeric' => 'La latitud es inválida: no puede contener letras, solo números reales.',
                 'latitud.between' => 'La latitud debe estar en un rango geográfico real entre -90 y 90.',
                 'longitud.numeric' => 'La longitud es inválida: no puede contener letras, solo números reales.',
                 'longitud.between' => 'La longitud debe estar en un rango geográfico real entre -180 y 180.',
             ]);
+
+            if (($validated['estado'] ?? $apiario->estado) === 'Inactivo' && $apiario->estado !== 'Inactivo' && ($bloqueo = $this->bloqueoDesactivacion($apiario))) {
+                return response()->json(['success' => false, 'message' => $bloqueo], 422);
+            }
 
             // Si el apiario pasa de Activo a Inactivo desde el formulario, el motivo es obligatorio
             $motivo = (($validated['estado'] ?? $apiario->estado) === 'Inactivo' && $apiario->estado !== 'Inactivo')
@@ -198,11 +203,10 @@ class ApiarioController extends Controller
                 'responsable' => $apiario->responsable ?? $currentUserName,
                 'lat' => (float) ($apiario->latitud ?? 2.6857),
                 'lng' => (float) ($apiario->longitud ?? -75.3241),
-                'colmenas' => $apiario->colmenas()->count(),
+                'colmenas' => $this->enUso($apiario),
                 'colmenasLista' => $this->colmenasLista($apiario->id_apiarios),
                 'estado' => $apiario->estado,
-                'isSena' => (bool) (stripos($apiario->nombre_apiario, 'sena') !== false || stripos($apiario->nombre_apiario, 'angostura') !== false),
-                'notas' => 'Apiario actualizado en la base de datos MySQL (tabla apiario).'
+                'isSena' => (bool) (stripos($apiario->nombre_apiario, 'sena') !== false || stripos($apiario->nombre_apiario, 'angostura') !== false)
             ];
 
             return response()->json([
@@ -213,7 +217,7 @@ class ApiarioController extends Controller
                     'total' => Apiario::count(),
                     'activos' => Apiario::activos()->count(),
                     'inactivos' => Apiario::inactivos()->count(),
-                    'colmenas' => Colmena::count(),
+                    'colmenas' => Colmena::enUso()->count(),
                 ],
             ]);
         } catch (\Illuminate\Validation\ValidationException $ve) {
@@ -243,23 +247,19 @@ class ApiarioController extends Controller
             ->all();
     }
 
-    /**
-     * Formato común de un apiario para las respuestas JSON de reubicación.
-     */
-    private function formatear(Apiario $a): array
+    private function enUso(Apiario $apiario): int
     {
-        return [
-            'id' => $a->id_apiarios,
-            'nombre' => $a->nombre_apiario,
-            'responsable' => $a->responsable ?? 'Sin asignar',
-            'lat' => (float) ($a->latitud ?? 2.6857),
-            'lng' => (float) ($a->longitud ?? -75.3241),
-            'colmenas' => $a->colmenas()->count(),
-            'colmenasLista' => $this->colmenasLista($a->id_apiarios),
-            'estado' => $a->estado,
-            'isSena' => (bool) (stripos($a->nombre_apiario, 'sena') !== false || stripos($a->nombre_apiario, 'angostura') !== false),
-            'notas' => 'Apiario registrado en la base de datos MySQL (tabla apiario).',
-        ];
+        return $apiario->colmenas()->where('status', '!=', 'Inactiva')->count();
+    }
+
+    /** Un apiario no se desactiva mientras tenga colmenas en uso. */
+    private function bloqueoDesactivacion(Apiario $apiario): ?string
+    {
+        $codigos = $apiario->colmenas()->where('status', '!=', 'Inactiva')->orderBy('code')->pluck('code');
+
+        return $codigos->isEmpty()
+            ? null
+            : "El apiario \"{$apiario->nombre_apiario}\" tiene colmenas en uso ({$codigos->implode(', ')}). Trasládalas o desactívalas antes de desactivarlo.";
     }
 
     /**
@@ -268,6 +268,9 @@ class ApiarioController extends Controller
     public function toggleStatus(Request $request, $id)
     {
         $apiario = Apiario::findOrFail($id);
+        if ($apiario->estado === 'Activo' && ($bloqueo = $this->bloqueoDesactivacion($apiario))) {
+            return response()->json(['success' => false, 'message' => $bloqueo], 422);
+        }
         // Para desactivar es obligatorio indicar el motivo
         $motivo = $apiario->estado === 'Activo' ? MotivoBaja::exigir($request) : null;
         $apiario->estado = ($apiario->estado === 'Activo') ? 'Inactivo' : 'Activo';
@@ -284,7 +287,7 @@ class ApiarioController extends Controller
                 'total' => Apiario::count(),
                 'activos' => Apiario::activos()->count(),
                 'inactivos' => Apiario::inactivos()->count(),
-                'colmenas' => Colmena::count(),
+                'colmenas' => Colmena::enUso()->count(),
             ],
         ]);
     }

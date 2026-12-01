@@ -57,6 +57,45 @@ class Movimiento extends Model
     }
 
     /**
+     * Crea el comprobante de un solo elemento y actualiza su existencia. Debe llamarse dentro de una
+     * transacción.
+     *
+     * @throws \RuntimeException si la cantidad no es válida o no alcanza el stock.
+     */
+    public static function deUnElemento(Inventario $item, string $tipo, float $cantidad, string $motivo, string $detalle, $fecha, string $responsable): self
+    {
+        $fecha = \Carbon\Carbon::parse($fecha);
+
+        $movimiento = self::create([
+            'numero_comprobante' => self::generarSiguienteNumero($fecha->year),
+            'tipo' => $tipo,
+            'motivo' => $motivo,
+            'bodega' => $item->bodega,
+            'fecha' => $fecha,
+            'total_productos' => 1,
+            'total_unidades' => $cantidad,
+            'responsable' => $responsable,
+            'user_id' => auth()->id(),
+            'observaciones' => "Motivo: {$detalle}",
+        ]);
+
+        $historial = $item->aplicarMovimiento($tipo, $cantidad, "Comprobante {$movimiento->numero_comprobante} - {$detalle}", $responsable, $fecha, $movimiento->id);
+
+        MovimientoDetalle::create([
+            'movimiento_id' => $movimiento->id,
+            'inventario_id' => $item->id,
+            'producto_nombre' => $item->nombre,
+            'producto_codigo' => $item->codigo,
+            'cantidad' => $cantidad,
+            'stock_anterior' => $historial->stock_anterior,
+            'stock_nuevo' => $historial->stock_nuevo,
+            'observaciones' => $detalle,
+        ]);
+
+        return $movimiento;
+    }
+
+    /**
      * Genera el siguiente número de comprobante único para el año actual (ej: 0001-2026)
      */
     public static function generarSiguienteNumero($anio = null): string

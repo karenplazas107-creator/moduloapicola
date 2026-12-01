@@ -18,20 +18,7 @@ class InspeccionController extends Controller
      */
     public function index(Request $request)
     {
-        $colmenas = Colmena::orderBy('code', 'asc')->get();
-        $firstCode = $colmenas->first() ? ($colmenas->first()->code ?? $colmenas->first()->codigo ?? '') : '';
-        $selectedColmena = $request->get('colmena', $firstCode);
-        $visitasInit = $this->getVisitasFromDb();
-
-        $enfermedades = DB::table('apicola_enfermedades')
-            ->where('estado', 'Activa')
-            ->orderBy('nombre', 'asc')
-            ->get();
-        $enfermedadesDisponibles = $enfermedades->pluck('nombre')->toArray();
-        $produccionResumen = \Modules\Apicola\Entities\Produccion::resumenPorColmena();
-
-        $laboresPersonalizadas = $this->laboresPersonalizadas();
-        return view('apicola::Admin.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'produccionResumen'));
+        return $this->render($request->get('colmena'));
     }
 
     /**
@@ -39,53 +26,66 @@ class InspeccionController extends Controller
      */
     public function byColmena($code)
     {
-        $colmenas = Colmena::orderBy('code', 'asc')->get();
-        $selectedColmena = $code;
-        $visitasInit = $this->getVisitasFromDb();
+        return $this->render($code);
+    }
 
+    /**
+     * Vista de Inspección. El aprendiz usa la misma pantalla: ve todo, registra y solo puede editar
+     * las inspecciones que registró él mismo.
+     */
+    protected function render(?string $selected, bool $aprendiz = false)
+    {
+        $colmenas = Colmena::with('apiario')->orderBy('code', 'asc')->get();
+        $selectedColmena = (string) $selected;   // vacío = todas las colmenas
+        if ($selectedColmena !== '' && !$colmenas->contains('code', $selectedColmena)) {
+            abort(404, "La colmena {$selectedColmena} no existe.");
+        }
+
+        $visitasInit = $this->getVisitasFromDb();
         $enfermedades = DB::table('apicola_enfermedades')
             ->where('estado', 'Activa')
             ->orderBy('nombre', 'asc')
             ->get();
         $enfermedadesDisponibles = $enfermedades->pluck('nombre')->toArray();
         $produccionResumen = \Modules\Apicola\Entities\Produccion::resumenPorColmena();
-
         $laboresPersonalizadas = $this->laboresPersonalizadas();
-        return view('apicola::Admin.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'produccionResumen'));
+        $esAprendiz = $aprendiz;
+
+        return view('apicola::Admin.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'produccionResumen', 'esAprendiz'));
     }
 
     /**
      * Cargar todas las inspecciones desde la tabla física registro_inspeccion y sus enfermedades.
-     * El Administrador puede ver todo lo registrado en el sistema.
+     * "propia" indica si la registró la cuenta que está trabajando.
      */
-    private function getVisitasFromDb()
+    protected function getVisitasFromDb()
     {
         try {
             $visitasDb = DB::table('registro_inspeccion')
                 ->leftJoin('colmenas', 'registro_inspeccion.id_colmena', '=', 'colmenas.id_colmenas')
                 ->select('registro_inspeccion.*', 'colmenas.codigo as colmena_codigo')
                 ->orderBy('registro_inspeccion.fecha', 'desc')
+                ->orderBy('registro_inspeccion.id_registro', 'desc')
                 ->get();
 
             $enfermedades = DB::table('enfermedades_registro')->get()->groupBy('id_registro');
             $laboresRegistro = $this->laboresPorRegistro();
 
-            // Mapa de usuarios para mostrar nombres reales de aprendices y administradores
+            // Cuentas, para las inspecciones antiguas que no guardaron el nombre del responsable
             $usersMap = DB::table('users')
                 ->leftJoin('people', 'users.person_id', '=', 'people.id')
                 ->select('users.id', 'users.nickname', 'people.first_name', 'people.first_last_name')
                 ->get()
                 ->keyBy('id');
+            $yo = (int) auth()->id();
 
-            return $visitasDb->map(function ($r) use ($laboresRegistro, $enfermedades, $usersMap) {
-                $enfs = $enfermedades->has($r->id_registro) 
-                    ? $enfermedades[$r->id_registro]->pluck('nombre_enfermedad')->toArray() 
+            return $visitasDb->map(function ($r) use ($laboresRegistro, $enfermedades, $usersMap, $yo) {
+                $enfs = $enfermedades->has($r->id_registro)
+                    ? $enfermedades[$r->id_registro]->pluck('nombre_enfermedad')->toArray()
                     : [];
 
-                $responsable = 'Sergio Barrera';
-                if (!empty($r->observaciones) && preg_match('/Responsable:\s*([^|]+)/', $r->observaciones, $m)) {
-                    $responsable = trim($m[1]);
-                } elseif (!empty($r->user_id) && isset($usersMap[$r->user_id])) {
+                $responsable = $r->responsable;
+                if (!$responsable && !empty($r->user_id) && isset($usersMap[$r->user_id])) {
                     $u = $usersMap[$r->user_id];
                     $responsable = trim(($u->first_name ?? '') . ' ' . ($u->first_last_name ?? '')) ?: $u->nickname;
                 }
@@ -93,24 +93,31 @@ class InspeccionController extends Controller
                 return [
                     'id' => (int)$r->id_registro,
                     'regNumber' => $r->numero_registro ?: 'REG-' . str_pad($r->id_registro, 4, '0', STR_PAD_LEFT),
-                    'colmena' => $r->colmena_codigo ?: 'Col-01',
+                    'colmena' => $r->colmena_codigo ?: '-',
                     'fecha' => \Carbon\Carbon::parse($r->fecha)->format('d/m/Y'),
                     'estadoGeneral' => $r->estado_colmena ?: 'Bueno',
-                    'presenciaMiel' => $r->presencia_miel ? 'Bueno' : 'Regular',
+                    'presenciaMiel' => $r->presencia_miel ?: 'Bueno',
                     'reinaVista' => (bool)$r->reina_vista,
                     'reinaMarcada' => (bool)$r->reina_marcada,
                     'colorMarca' => $r->color_reina ?: 'Sin marcar',
-                    'responsable' => $responsable,
+                    'responsable' => $responsable ?: '-',
                     'enfermedades' => $enfs,
                     'labores' => $laboresRegistro[$r->id_registro] ?? [],
                     'alimenSuministrada' => $r->alimentacion_suministrada ?: '',
                     'notas' => $r->observaciones ?: '',
+                    'propia' => $yo && (int) $r->user_id === $yo,
                     'estado' => !empty($r->estado) ? $r->estado : (!empty($r->deleted_at) ? 'Inactiva' : 'Activa'),
                 ];
             });
         } catch (\Exception $e) {
             return collect();
         }
+    }
+
+    /** Matrícula de aprendiz de quien registra (solo aplica en las rutas del aprendiz). */
+    protected function idAprendiz(): ?int
+    {
+        return null;
     }
 
     /**
@@ -121,16 +128,17 @@ class InspeccionController extends Controller
     {
         $this->validarInspeccion($request);
 
-        $resuelto = $this->resolverColmena($request->input('colmena_code'));
+        $resuelto = $this->resolverColmena($request->input('colmena_code'), $request->input('date'));
         if ($resuelto instanceof \Illuminate\Http\JsonResponse) {
             return $resuelto;
         }
         [$colmena, $idColmena] = $resuelto;
 
         $idRegistro = DB::table('registro_inspeccion')->insertGetId(array_merge(
-            $this->datosInspeccion($request, $idColmena),
+            $this->datosInspeccion($request, $colmena, $idColmena),
             [
                 'user_id' => auth()->user()?->id,
+                'id_aprendiz' => $this->idAprendiz(),
                 'estado' => 'Activa',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -145,7 +153,7 @@ class InspeccionController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Inspección registrada con éxito.',
-                'id_registro' => $idRegistro
+                'id_registro' => $idRegistro, 'regNumber' => DB::table('registro_inspeccion')->where('id_registro', $idRegistro)->value('numero_registro')
             ], 201);
         }
 
@@ -163,9 +171,10 @@ class InspeccionController extends Controller
         }
 
         $this->validarInspeccion($request);
-        $request->attributes->set('responsable_original', $this->responsableDe($registro));
+        $request->attributes->set('responsable_original', $registro->responsable);
+        $request->attributes->set('numero_original', $registro->numero_registro);
 
-        $resuelto = $this->resolverColmena($request->input('colmena_code'));
+        $resuelto = $this->resolverColmena($request->input('colmena_code'), $request->input('date'), $registro);
         if ($resuelto instanceof \Illuminate\Http\JsonResponse) {
             return $resuelto;
         }
@@ -174,7 +183,7 @@ class InspeccionController extends Controller
         $codigoAnterior = DB::table('colmenas')->where('id_colmenas', $registro->id_colmena)->value('codigo');
 
         DB::table('registro_inspeccion')->where('id_registro', $id)->update(array_merge(
-            $this->datosInspeccion($request, $idColmena),
+            $this->datosInspeccion($request, $colmena, $idColmena),
             ['updated_at' => now()]
         ));
 

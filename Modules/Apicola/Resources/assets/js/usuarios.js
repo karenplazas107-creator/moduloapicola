@@ -280,22 +280,20 @@ const cursosMap = window.UsuariosConfig?.coursesMap || {};
         }
     }
 
-    // Activar o Desactivar Usuario
+    // Activar o Desactivar el acceso a Apícola (para desactivar hay que indicar el motivo)
     async function toggleEstadoUsuario(id, accion) {
-        const confirmResult = await Swal.fire({
-            title: accion === 'desactivar' ? '¿Desactivar usuario?' : '¿Activar usuario?',
-            text: accion === 'desactivar' 
-                ? 'El usuario no podrá iniciar sesión en la plataforma mientras esté inactivo.' 
-                : 'El usuario podrá volver a ingresar al módulo Apícola normalmente.',
-            icon: accion === 'desactivar' ? 'warning' : 'question',
-            showCancelButton: true,
-            confirmButtonColor: accion === 'desactivar' ? '#ef4444' : '#059669',
-            cancelButtonColor: '#64748b',
-            confirmButtonText: accion === 'desactivar' ? 'Sí, desactivar' : 'Sí, activar',
-            cancelButtonText: 'Cancelar'
-        });
-
-        if (!confirmResult.isConfirmed) return;
+        let motivo = null;
+        if (accion === 'desactivar') {
+            const nombre = document.querySelector(`#usersTableBody tr[data-id="${id}"] .ap-user-cell-name`)?.textContent.trim() || 'este usuario';
+            motivo = await pedirMotivoBaja({
+                titulo: '¿Desactivar usuario?',
+                texto: `<b>${nombre.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</b> perderá el acceso a Apícola. Su cuenta de SICA y los demás módulos no cambian.`,
+                confirmar: 'Sí, desactivar'
+            });
+            if (!motivo) return;
+        } else if (!(await apConfirmar('¿Activar usuario?', 'Volverá a tener acceso al módulo Apícola.', 'Sí, activar'))) {
+            return;
+        }
 
         try {
             const response = await fetch(`${baseUsersUrl}/${id}/toggle-status`, {
@@ -304,7 +302,8 @@ const cursosMap = window.UsuariosConfig?.coursesMap || {};
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
-                }
+                },
+                body: JSON.stringify({ motivo })
             });
 
             const data = await response.json();

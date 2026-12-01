@@ -7,7 +7,7 @@
     let mielChart = null;
 
     const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const fmtKg = (n) => (parseFloat(n) || 0).toFixed(1).replace('.', ',');
+    const fmtKg = (n) => (parseFloat(n) || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 });
     const csrf = () => cfg.csrfToken || (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '');
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -222,12 +222,10 @@
         document.getElementById('btnSaveProduccion').textContent = 'Guardar producción';
         document.getElementById('modalProduccionId').value = '';
 
-        const selCol = document.getElementById('modalProduccionColmena');
-        const preferida = Array.from(selCol.options).find(o => o.value === activeColmena && !o.disabled)
-            || Array.from(selCol.options).find(o => !o.disabled);
-        if (preferida) selCol.value = preferida.value;
+        // Si se está viendo una colmena que admite registros, queda elegida con su apiario
+        seleccionarColmena('modalProduccionColmena', activeColmena);
 
-        document.getElementById('modalProduccionFecha').value = new Date().toISOString().split('T')[0];
+        document.getElementById('modalProduccionFecha').value = hoyLocal();
         document.getElementById('modalProduccionMiel').value = '';
         document.getElementById('modalProduccionObs').value = '';
 
@@ -241,7 +239,7 @@
         document.getElementById('modalProduccionTitle').textContent = 'Editar producción';
         document.getElementById('btnSaveProduccion').textContent = 'Actualizar producción';
         document.getElementById('modalProduccionId').value = p.id;
-        document.getElementById('modalProduccionColmena').value = p.colmena;
+        seleccionarColmena('modalProduccionColmena', p.colmena, true);
         document.getElementById('modalProduccionFecha').value = p.fechaRaw;
         document.getElementById('modalProduccionMiel').value = p.mielKg;
         document.getElementById('modalProduccionObs').value = p.notas || '';
@@ -258,6 +256,10 @@
         e.preventDefault();
 
         const id = document.getElementById('modalProduccionId').value;
+        if (!document.getElementById('modalProduccionColmena').value) {
+            Swal.fire({ icon: 'warning', title: 'Selecciona la colmena', text: 'Elige el apiario y marca la colmena cosechada.', confirmButtonColor: '#286043' });
+            return;
+        }
         const miel = parseFloat(document.getElementById('modalProduccionMiel').value);
         if (!miel || miel <= 0) {
             Swal.fire({ icon: 'warning', title: 'Miel inválida', text: 'La miel cosechada debe ser mayor a 0 kg.', confirmButtonColor: '#286043' });
@@ -298,6 +300,11 @@
             producciones.sort((a, b) => (b.fechaRaw || '').localeCompare(a.fechaRaw || '') || b.id - a.id);
 
             closeProduccionModal();
+            if (activeColmena && payload.colmena_code !== activeColmena) {
+                const selector = document.getElementById('selectChangeColmena');
+                if (selector) selector.value = payload.colmena_code;
+                changeActiveColmena(payload.colmena_code);
+            }
             renderProduccionesTable();
             updateMetrics();
             renderRelatedInspecciones();
@@ -373,7 +380,7 @@
         if (!p) return;
         if (p.estado !== 'Inactiva') return desactivarProduccion(id);
 
-        if (!confirm(`¿Activar de nuevo la producción "${p.regNumber}"?`)) return;
+        if (!(await apConfirmar('¿Activar de nuevo la producción?', `Volverá a contar la producción ${p.regNumber}.`, 'Sí, activar'))) return;
         try {
             const result = await enviarEstado(`${cfg.baseUrl}/${id}/toggle-status`, 'POST', null);
             p.estado = result.nuevo_estado || 'Activa';

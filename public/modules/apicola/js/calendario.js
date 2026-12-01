@@ -30,6 +30,8 @@
         localStorage.removeItem('apicola_calendario_plantas');
     } catch (e) {}
 
+    const ANIO_ACTUAL = new Date().getFullYear();
+
     // Estado temporal de los 12 meses para el modal
     let currentModalMonths = {};
 
@@ -67,7 +69,7 @@
         }
 
         const filtered = plantasList.filter(planta => {
-            const matchAnio = (filtroAnio === 'all') || (String(planta.anio || 2026) === String(filtroAnio));
+            const matchAnio = (filtroAnio === 'all') || (String(planta.anio || ANIO_ACTUAL) === String(filtroAnio));
             const matchEstado = (filtroEstado === 'all') || (planta.estado === filtroEstado);
 
             let matchEtapa = true;
@@ -131,7 +133,7 @@
                     </div>
                     <div style="margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                         <span style="font-size: 0.7rem; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 4px;">
-                            Año ${planta.anio || 2026}
+                            Año ${planta.anio || ANIO_ACTUAL}
                         </span>
                         <span style="font-size: 0.7rem; font-weight: 700; background: #f1f5f9; color: #475569; padding: 2px 7px; border-radius: 4px;">
                             ${escapeHtml(planta.aporte || 'Néctar y polen')}
@@ -183,7 +185,7 @@
         document.getElementById('modalPlantaAporte').value = 'Néctar y polen';
         
         const filtroAnioVal = document.getElementById('filtroAnio')?.value;
-        const defaultAnio = (filtroAnioVal && filtroAnioVal !== 'all') ? parseInt(filtroAnioVal) : 2026;
+        const defaultAnio = (filtroAnioVal && filtroAnioVal !== 'all') ? parseInt(filtroAnioVal) : ANIO_ACTUAL;
         document.getElementById('modalPlantaAnio').value = defaultAnio;
 
         document.getElementById('modalPlantaEstado').value = 'Activa';
@@ -207,7 +209,7 @@
         document.getElementById('modalPlantaNombreComun').value = planta.nombreComun;
         document.getElementById('modalPlantaNombreCientifico').value = planta.nombreCientifico;
         document.getElementById('modalPlantaAporte').value = planta.aporte;
-        document.getElementById('modalPlantaAnio').value = planta.anio || 2026;
+        document.getElementById('modalPlantaAnio').value = planta.anio || ANIO_ACTUAL;
         document.getElementById('modalPlantaEstado').value = planta.estado;
 
         // Copiar el estado de los meses
@@ -269,7 +271,7 @@
         const nombreComun = document.getElementById('modalPlantaNombreComun').value.trim();
         const nombreCientifico = document.getElementById('modalPlantaNombreCientifico').value.trim();
         const aporte = document.getElementById('modalPlantaAporte').value;
-        const anio = parseInt(document.getElementById('modalPlantaAnio').value) || 2026;
+        const anio = parseInt(document.getElementById('modalPlantaAnio').value) || ANIO_ACTUAL;
         const estado = document.getElementById('modalPlantaEstado').value;
 
         // Si la planta pasa de Activa a Inactiva desde el formulario, hay que indicar el motivo
@@ -336,7 +338,7 @@
             renderPlantasTable();
         } catch (err) {
             console.error('Error guardando planta:', err);
-            alert(err.message || 'No se pudo guardar la planta en la base de datos.');
+            apAviso(err.message || 'No se pudo guardar la planta en la base de datos.');
         } finally {
             btnSave.disabled = false;
             btnSave.innerHTML = originalText;
@@ -382,7 +384,7 @@
             renderPlantasTable();
         } catch (err) {
             console.error('Error toggling status:', err);
-            alert(err.message || 'Error al actualizar estado en la base de datos.');
+            apAviso(err.message || 'Error al actualizar estado en la base de datos.');
         }
     }
 
@@ -421,6 +423,6 @@
             renderPlantasTable();
         } catch (err) {
             console.error('Error desactivando planta:', err);
-            alert(err.message || 'Error al desactivar en la base de datos.');
+            apAviso(err.message || 'Error al desactivar en la base de datos.');
         }
     }

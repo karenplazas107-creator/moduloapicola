@@ -24,6 +24,8 @@ class Inspeccion extends Model
         'reina_vista',
         'reina_marcada',
         'color_reina',
+        'responsable',
+        'apiario_id',
         'alimentacion_suministrada',
         'observaciones',
         'estado',
@@ -31,7 +33,6 @@ class Inspeccion extends Model
 
     protected $casts = [
         'fecha' => 'date',
-        'presencia_miel' => 'boolean',
         'reina_vista' => 'boolean',
         'reina_marcada' => 'boolean',
     ];

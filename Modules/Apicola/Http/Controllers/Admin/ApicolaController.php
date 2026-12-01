@@ -24,14 +24,14 @@ class ApicolaController extends Controller
         $totalApiarios = Apiario::activos()->count();
         $apiariosNuevosMes = Apiario::activos()->where('created_at', '>=', $inicioMes)->count();
 
-        // 2. Colmenas (las que están activas) y cuántas se registraron este mes
-        $totalColmenas = Colmena::where('status', '!=', 'Inactiva')->count();
-        $colmenasProduccion = Colmena::where('status', 'Activa')->count();
-        $colmenasNuevasMes = Colmena::where('status', '!=', 'Inactiva')->where('created_at', '>=', $inicioMes)->count();
+        // 2. Colmenas en uso y cuántas se registraron este mes
+        $totalColmenas = Colmena::enUso()->count();
+        $colmenasProduccion = Colmena::enUso()->where('status', 'Activa')->count();
+        $colmenasNuevasMes = Colmena::enUso()->where('created_at', '>=', $inicioMes)->count();
 
         // 3. Producción de miel (kg): sale solo del submódulo Producción
-        $mielTotal = round(Produccion::mielTotal(), 1);
-        $mielDelMes = round(Produccion::mielTotal($inicioMes->toDateString(), Carbon::now()->endOfMonth()->toDateString()), 1);
+        $mielTotal = round(Produccion::mielTotal(), 2);
+        $mielDelMes = round(Produccion::mielTotal($inicioMes->toDateString(), Carbon::now()->endOfMonth()->toDateString()), 2);
 
         // 4. Inventario con stock bajo
         $totalInventarios = DB::table('apicola_inventarios')->where('estado', 'Activo')->whereNull('deleted_at')->count();
@@ -48,7 +48,8 @@ class ApicolaController extends Controller
             if (!$fecha) {
                 return;
             }
-            $momento = Carbon::parse($fecha);
+            // Un registro nunca puede mostrarse "en el futuro" (hay horas antiguas guardadas con otra zona horaria)
+            $momento = Carbon::parse($fecha)->min(Carbon::now());
             $actividades[] = [
                 'tipo' => $tipo,
                 'icono' => $icono,
@@ -56,7 +57,7 @@ class ApicolaController extends Controller
                 'bg' => $bg,
                 'titulo' => $titulo,
                 'detalle' => $detalle,
-                'tiempo' => $momento->locale('es')->diffForHumans(),
+                'tiempo' => $momento->diffInSeconds(Carbon::now()) < 60 ? 'hace un momento' : $momento->locale('es')->diffForHumans(),
                 'timestamp' => $momento->timestamp,
             ];
         };
@@ -87,7 +88,7 @@ class ApicolaController extends Controller
             ->get();
         foreach ($producciones as $pro) {
             $agregar('cosecha', 'fas fa-jar', '#d97706', '#fffbeb', 'Cosecha de miel registrada',
-                rtrim(rtrim(number_format((float) $pro->miel_kg, 2, '.', ''), '0'), '.') . ' kg - Colmena ' . ($pro->code ?? ''), $pro->created_at);
+                rtrim(rtrim(number_format((float) $pro->miel_kg, 2, ',', '.'), '0'), ',') . ' kg - Colmena ' . ($pro->code ?? ''), $pro->created_at);
         }
 
         $movimientos = DB::table('apicola_movimientos')
@@ -98,7 +99,7 @@ class ApicolaController extends Controller
         foreach ($movimientos as $mov) {
             $agregar('inventario', 'fas fa-box-archive', '#0d9488', '#f0fdfa',
                 ($mov->tipo === 'Salida' ? 'Salida' : 'Entrada') . ' de inventario',
-                'Comprobante ' . $mov->numero_comprobante . ' - ' . $mov->total_unidades . ' unidades', $mov->created_at);
+                'Comprobante ' . $mov->numero_comprobante . ' - ' . $mov->total_productos . ($mov->total_productos == 1 ? ' producto' : ' productos'), $mov->created_at);
         }
 
         usort($actividades, fn ($a, $b) => $b['timestamp'] <=> $a['timestamp']);
@@ -119,51 +120,4 @@ class ApicolaController extends Controller
             'actividades'
         ));
     }
-
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        return view('apicola::Admin.dashboard');
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        return view('apicola::create');
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request) {}
-
-    /**
-     * Show the specified resource.
-     */
-    public function show($id)
-    {
-        return view('apicola::show');
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit($id)
-    {
-        return view('apicola::edit');
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, $id) {}
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy($id) {}
 }

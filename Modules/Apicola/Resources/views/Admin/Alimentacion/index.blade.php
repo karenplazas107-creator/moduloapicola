@@ -1,6 +1,6 @@
 @extends(($esAprendiz ?? false) ? 'apicola::Aprendiz.layout' : 'apicola::Admin.layout')
 
-@section('title', 'Alimentación • ' . ($selected ?: 'Colmenas') . ' • SENA APÍCOLA')
+@section('title', 'Alimentación • ' . ($selected ?: 'Colmenas') . ' • Unidad Apícola')
 
 @section('breadcrumb')
     <a href="{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.colmenas.index' : 'apicola.admin.colmenas.index') }}">Colmenas</a>
@@ -172,21 +172,23 @@
 
                     <!-- Registrar otro alimento (cuando no está en la lista) -->
                     <div id="aliNuevoAlimento" style="display: none; margin-bottom: 0.9rem; background: #f0fdf4; padding: 12px; border-radius: 12px; border: 1.5px solid #bbf7d0;">
-                        <label style="display: block; font-size: 0.74rem; font-weight: 800; color: #166534; margin-bottom: 5px; text-transform: uppercase;">Nombre del nuevo alimento y su unidad:</label>
+                        <label style="display: block; font-size: 0.74rem; font-weight: 800; color: #166534; margin-bottom: 5px; text-transform: uppercase;">Nuevo alimento: nombre, unidad, cuánto hay disponible y stock mínimo</label>
                         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                            <input type="text" id="aliNuevoNombre" class="ap-field-input" maxlength="100" placeholder="Ej: Jarabe 1:1, Torta proteica..." style="flex: 2; min-width: 160px; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevoAlimento();}">
-                            <select id="aliNuevoUnidad" class="ap-field-input" style="flex: 1; min-width: 90px; padding: 8px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; background: #ffffff;">
+                            <input data-solo-letras type="text" id="aliNuevoNombre" class="ap-field-input" maxlength="100" placeholder="Ej: Jarabe de azúcar, Torta proteica..." style="flex: 1 1 62%; min-width: 160px; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevoAlimento();}">
+                            <select id="aliNuevoUnidad" class="ap-field-input" style="flex: 1 1 25%; min-width: 90px; padding: 8px 10px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; background: #ffffff;">
                                 <option value="kg">kg</option>
                                 <option value="g">g</option>
                                 <option value="litro">litro</option>
                                 <option value="ml">ml</option>
                                 <option value="unidad">unidad</option>
                             </select>
+                            <input type="number" id="aliNuevoDisponible" class="ap-field-input" min="0.001" step="any" placeholder="Cantidad disponible" aria-label="Cantidad disponible" style="flex: 1 1 140px; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevoAlimento();}">
+                            <input type="number" id="aliNuevoMinimo" class="ap-field-input" min="0.001" step="any" placeholder="Stock mínimo" aria-label="Stock mínimo" title="Cuando quede esta cantidad o menos, el sistema avisa" style="flex: 1 1 120px; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid #10b981; font-size: 0.88rem; color: #0f172a; background: #ffffff;" onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarNuevoAlimento();}">
                             <button type="button" onclick="confirmarNuevoAlimento()" style="background: #047857; color: #ffffff; border: none; padding: 8px 14px; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
                                 <i class="fas fa-plus"></i> Usar este
                             </button>
                         </div>
-                        <p class="ali-hint warn" style="margin-top: 6px;">Un alimento nuevo no está en el inventario, así que no se descuenta nada. Si quieres que descuente, pide al apicultor registrarlo como insumo en Inventario.</p>
+                        <p class="ali-hint ok" style="margin-top: 6px;">Quedará guardado en el inventario como alimento: de la cantidad disponible se descuenta lo que uses y, al llegar al stock mínimo, el sistema avisa.</p>
                     </div>
 
                     <div class="ap-form-field" style="margin-bottom: 0.9rem;">
@@ -270,7 +272,6 @@
         selected: @json($selected),
         alimentacionesList: @json($alimentacionesInit),
         insumos: @json($insumos),
-        otrosAlimentos: @json($otrosAlimentos),
         storeUrl: "{{ route(($esAprendiz ?? false) ? 'apicola.aprendiz.alimentaciones.store' : 'apicola.admin.alimentaciones.store') }}",
         baseUrl: "{{ url(($esAprendiz ?? false) ? 'apicola/aprendiz/alimentaciones' : 'apicola/alimentaciones') }}",
         soloRegistro: @json($esAprendiz ?? false),
