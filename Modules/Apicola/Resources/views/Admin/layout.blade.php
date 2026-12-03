@@ -199,7 +199,7 @@
 
             <div class="ap-top-right">
                 @unless($menuAprendiz)
-                    @include('apicola::components.campana-stock')
+                    @include('apicola::components.campana-avisos')
                 @endunless
 
                 <!-- Perfil del usuario con Dropdown -->

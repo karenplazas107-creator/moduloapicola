@@ -89,6 +89,7 @@ Route::prefix('apicola')->middleware(['auth', 'apicola.admin'])->group(function 
     // Submódulo de Inspección
     Route::get('inspecciones', [InspeccionController::class, 'index'])->name('apicola.admin.inspecciones.index');
     Route::get('colmenas/{code}/inspecciones', [InspeccionController::class, 'byColmena'])->name('apicola.admin.colmenas.inspecciones');
+    Route::get('inspecciones/alertas', [InspeccionController::class, 'alertas'])->name('apicola.admin.inspecciones.alertas');
     Route::post('inspecciones', [InspeccionController::class, 'store'])->name('apicola.admin.inspecciones.store');
     Route::put('inspecciones/{id}', [InspeccionController::class, 'update'])->name('apicola.admin.inspecciones.update');
     Route::delete('inspecciones/{id}', [InspeccionController::class, 'destroy'])->name('apicola.admin.inspecciones.destroy');

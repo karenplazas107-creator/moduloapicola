@@ -352,7 +352,7 @@
                         <span id="histCategoria" class="inv-subtitle-tag">HERRAMIENTA</span>
                         <h2 id="histNombre" class="ap-modal-heading" style="margin-bottom: 0.2rem; font-size: 1.4rem;">Traje apícola</h2>
                         <div style="font-size: 0.82rem; color: #64748b;">
-                            Código: <strong id="histCodigo" style="color: #0f172a;">INV-001</strong> · Bodega: <strong id="histBodega" style="color: #0f172a;">Bodega central</strong>
+                            Código: <strong id="histCodigo" style="color: #0f172a;">INV-001</strong> · Bodega: <strong id="histBodega" style="color: #0f172a;">-</strong>
                         </div>
                     </div>
                     <div style="display:flex; align-items:flex-start; gap:12px;">

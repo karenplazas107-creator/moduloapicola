@@ -270,7 +270,6 @@ class InventarioController extends Controller
         }
 
         unset($validated['nombre_nueva_bodega']);
-        $validated['bodega'] = $bodegaFinal === $item->bodega ? $item->bodega : Bodega::registrar($bodegaFinal);
         $validated['unidad_medida'] = $unidadFinal;
 
         // Si el elemento pasa de Activo a Inactivo, el motivo es obligatorio
@@ -278,10 +277,13 @@ class InventarioController extends Controller
             ? MotivoBaja::exigir($request)
             : null;
 
-        $item->update($validated);
-        if ($motivo) {
-            MotivoBaja::registrar('inventario', $item->id, $item->nombre, 'desactivar', $motivo);
-        }
+        DB::transaction(function () use ($item, $validated, $bodegaFinal, $motivo) {
+            $validated['bodega'] = $bodegaFinal === $item->bodega ? $item->bodega : Bodega::registrar($bodegaFinal);
+            $item->update($validated);
+            if ($motivo) {
+                MotivoBaja::registrar('inventario', $item->id, $item->nombre, 'desactivar', $motivo);
+            }
+        });
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
@@ -447,7 +449,7 @@ class InventarioController extends Controller
             ], 422);
         }
         $motivo = $validated['motivo'];
-        $bodega = Bodega::registrar($validated['bodega']);
+        $bodega = Bodega::canonico($validated['bodega']);
         $fecha = Carbon::parse($validated['fecha']);
         $responsable = Responsable::delUsuario();
 
@@ -533,6 +535,7 @@ class InventarioController extends Controller
 
         DB::beginTransaction();
         try {
+            $bodega = Bodega::registrar($bodega);
             $numeroComprobante = Movimiento::generarSiguienteNumero($fecha->year);
             $totalUnidades = round(array_sum(array_map('floatval', array_column($validated['productos'], 'cantidad'))), 3);
 

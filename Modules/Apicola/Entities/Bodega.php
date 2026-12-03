@@ -55,23 +55,32 @@ class Bodega extends Model
     }
 
     /**
-     * Registra la bodega si no existe y devuelve su nombre canónico.
+     * Nombre con el que se conoce la bodega: el ya registrado, si existe. No guarda nada, sirve para
+     * validar antes de escribir.
      */
-    public static function registrar(string $nombre): string
+    public static function canonico(string $nombre): string
     {
         $nombre = trim(preg_replace('/\s+/', ' ', $nombre));
 
         foreach (static::nombres() as $existente) {
             if (mb_strtolower($existente) === mb_strtolower($nombre)) {
-                if (Schema::hasTable('apicola_bodegas')) {
-                    static::firstOrCreate(['nombre' => $existente]);
-                }
                 return $existente;
             }
         }
 
+        return $nombre;
+    }
+
+    /**
+     * Registra la bodega si no existe y devuelve su nombre canónico. Se llama dentro de la misma
+     * transacción que guarda lo que la usa, para no dejar bodegas creadas por operaciones rechazadas.
+     */
+    public static function registrar(string $nombre): string
+    {
+        $nombre = static::canonico($nombre);
+
         if (Schema::hasTable('apicola_bodegas')) {
-            static::create(['nombre' => $nombre]);
+            static::firstOrCreate(['nombre' => $nombre]);
         }
 
         return $nombre;

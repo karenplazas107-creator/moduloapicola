@@ -148,15 +148,16 @@
         const activas = items.filter(p => p.estado !== 'Inactiva');
         const total = activas.reduce((s, p) => s + (parseFloat(p.mielKg) || 0), 0);
 
-        document.getElementById('metricTotalProd').textContent = items.length;
+        document.getElementById('metricTotalProd').textContent = activas.length;
         document.getElementById('metricMielTotal').textContent = fmtKg(total);
         document.getElementById('metricUltima').textContent = activas.length ? activas[0].fecha : '-';
 
         const ini = document.getElementById('filterFechaInicio')?.value;
         const fin = document.getElementById('filterFechaFin')?.value;
+        const anuladas = window.apDesactivadas?.(items.length - activas.length) || '';
         document.getElementById('produccionesSummaryText').textContent = (ini && fin)
-            ? `${items.length} producciones entre el ${ini} y el ${fin}`
-            : `${items.length} producciones registradas`;
+            ? `${activas.length} producciones entre el ${ini} y el ${fin}${anuladas}`
+            : `${activas.length} producciones registradas${anuladas}`;
         document.getElementById('mielHarvestSummaryText').textContent = `Total cosechado: ${fmtKg(total)} kg`;
     }
 

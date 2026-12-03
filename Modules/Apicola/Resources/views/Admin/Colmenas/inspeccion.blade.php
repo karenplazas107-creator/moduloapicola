@@ -47,7 +47,7 @@
         <div class="ap-metric-card border-red">
             <div class="ap-metric-card-title">ALERTAS SANITARIAS</div>
             <div class="ap-metric-card-num" id="metricAlertasTotal">0</div>
-            <div class="ap-metric-card-sub">Enfermedades detectadas</div>
+            <div class="ap-metric-card-sub">Colmenas enfermas en su última inspección</div>
         </div>
     </div>
 
@@ -537,6 +537,7 @@
         activeColmena: "{{ $selectedColmena ?? '' }}",
         inspeccionesList: @json($visitasInit ?? []),
         produccionResumen: @json($produccionResumen ?? []),
+        alertas: @json($alertasSanitarias ?? []),
         produccionBaseUrl: "{{ url(($esAprendiz ?? false) ? 'apicola/aprendiz/colmenas' : 'apicola/colmenas') }}",
         enfermedadesList: @json($enfermedades ?? []),
         enfermedadesNombres: @json($enfermedadesDisponibles ?? []),

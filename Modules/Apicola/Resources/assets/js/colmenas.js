@@ -431,6 +431,7 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
             closeColmenaModal();
             renderColmenasTable();
             updateColmenasMetrics();
+            window.apRefrescarCampana?.();
         } catch (err) {
             showToast(err.message || 'No se pudo guardar la colmena en la base de datos.');
         } finally {
@@ -512,6 +513,7 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
             showToast(result.message || `Estado de la colmena "${item.code}" actualizado.`);
             renderColmenasTable();
             updateColmenasMetrics();
+            window.apRefrescarCampana?.();
         } catch (err) {
             showToast(err.message || 'Error al cambiar estado en el servidor.');
         }
@@ -549,6 +551,7 @@ let colmenasList = window.ColmenasConfig?.colmenasList || [];
             showToast(result.message || `Colmena "${code}" desactivada con éxito.`);
             renderColmenasTable();
             updateColmenasMetrics();
+            window.apRefrescarCampana?.();
         } catch (err) {
             showToast(err.message || 'Error al desactivar la colmena en el servidor.');
         }

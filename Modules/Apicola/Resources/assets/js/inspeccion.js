@@ -9,6 +9,16 @@
     inspeccionesList.forEach(v => {
         if (!v.estado) v.estado = 'Activa';
     });
+    // Colmenas en alerta sanitaria (las calcula el servidor)
+    let alertasSanitarias = window.InspeccionConfig?.alertas || [];
+
+    // Después de guardar, activar o desactivar: tarjeta, campana y aviso si la colmena quedó en alerta
+    function actualizarSanidad(result) {
+        if (Array.isArray(result?.alertas)) alertasSanitarias = result.alertas;
+        updateInspeccionMetrics();
+        window.apRefrescarCampana?.();
+        window.apAvisarSanidad?.(result?.avisos, soloRegistro ? 'Avísale al apicultor.' : '');
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
         renderVisitasTable();
@@ -74,8 +84,8 @@
     function updateInspeccionMetrics() {
         const filtered = getFilteredVisitas();
         const activeVisitas = filtered.filter(v => v.estado !== 'Inactiva');
-        const totalVisitas = filtered.length;
-        const alertasSanitarias = activeVisitas.filter(v => v.enfermedades && v.enfermedades.length > 0).length;
+        const totalVisitas = activeVisitas.length;
+        const anuladas = window.apDesactivadas?.(filtered.length - totalVisitas) || '';
 
         document.getElementById('metricTotalVisitas').textContent = totalVisitas;
         const fechasVisitas = activeVisitas.map(v => parseDateDMY(v.fecha)).filter(Boolean);
@@ -84,14 +94,14 @@
         if (elUltima) elUltima.textContent = ultima
             ? `${String(ultima.getDate()).padStart(2, '0')}/${String(ultima.getMonth() + 1).padStart(2, '0')}/${ultima.getFullYear()}`
             : '—';
-        document.getElementById('metricAlertasTotal').textContent = alertasSanitarias;
+        document.getElementById('metricAlertasTotal').textContent = alertasSanitarias.filter(a => !activeColmena || a.colmena === activeColmena).length;
 
         const fIni = document.getElementById('filterFechaInicio')?.value;
         const fFin = document.getElementById('filterFechaFin')?.value;
         if (fIni && fFin) {
-            document.getElementById('visitasSummaryText').textContent = `${totalVisitas} visitas entre el ${fIni} y el ${fFin}`;
+            document.getElementById('visitasSummaryText').textContent = `${totalVisitas} visitas entre el ${fIni} y el ${fFin}${anuladas}`;
         } else {
-            document.getElementById('visitasSummaryText').textContent = `${totalVisitas} visitas registradas`;
+            document.getElementById('visitasSummaryText').textContent = `${totalVisitas} visitas registradas${anuladas}`;
         }
     }
 
@@ -1298,8 +1308,8 @@
             changeActiveColmena(colmena);
         }
         renderVisitasTable();
-        updateInspeccionMetrics();
         renderRelatedProduccion();
+        actualizarSanidad(respuesta);
     }
 
     // Desactivar visita (sin eliminar de la base de datos)
@@ -1311,6 +1321,7 @@
         });
         if (!motivo) return;
 
+        let result;
         try {
             const response = await fetch(`${window.InspeccionConfig?.baseUrl || "/apicola/inspecciones"}/${id}`, {
                 method: 'DELETE',
@@ -1322,7 +1333,7 @@
                 body: JSON.stringify({ motivo })
             });
 
-            const result = await response.json();
+            result = await response.json();
             if (!response.ok || !result.success) {
                 throw new Error(result.message || 'No se pudo desactivar la visita.');
             }
@@ -1338,7 +1349,7 @@
         }
         showToast(`Visita "${regNumber}" desactivada con éxito.`);
         renderVisitasTable();
-        updateInspeccionMetrics();
+        actualizarSanidad(result);
     }
 
     // Activar o Alternar estado de la visita
@@ -1361,6 +1372,7 @@
             return;
         }
 
+        let result;
         try {
             const response = await fetch(`${window.InspeccionConfig?.baseUrl || "/apicola/inspecciones"}/${id}/toggle-status`, {
                 method: 'POST',
@@ -1372,7 +1384,7 @@
                 body: JSON.stringify({ motivo })
             });
 
-            const result = await response.json();
+            result = await response.json();
             if (!response.ok || !result.success) {
                 throw new Error(result.message || 'No se pudo cambiar el estado de la visita.');
             }
@@ -1389,7 +1401,7 @@
 
         showToast(`Visita "${regNumber}" marcada como ${item.estado}.`);
         renderVisitasTable();
-        updateInspeccionMetrics();
+        actualizarSanidad(result);
     }
 
     // ==================== MODAL DE DETALLE DE VISITA ====================

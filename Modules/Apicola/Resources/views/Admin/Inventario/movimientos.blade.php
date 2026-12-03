@@ -260,7 +260,7 @@
                             Fecha: <strong id="invFechaText">{{ $comprobanteActual ? $comprobanteActual->fecha->format('d/m/Y') : date('d/m/Y') }}</strong>
                         </div>
                         <div class="mov-invoice-meta-item">
-                            Bodega: <strong id="invBodegaText">{{ $comprobanteActual ? $comprobanteActual->bodega : 'Bodega Central' }}</strong>
+                            Bodega: <strong id="invBodegaText">{{ $comprobanteActual ? $comprobanteActual->bodega : \Modules\Apicola\Entities\Bodega::PRINCIPAL }}</strong>
                         </div>
                         <div class="mov-invoice-meta-item">
                             Motivo: <strong id="invMotivoText">{{ $comprobanteActual ? ($comprobanteActual->motivo ?: '—') : '—' }}</strong>

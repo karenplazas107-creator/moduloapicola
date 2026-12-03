@@ -50,8 +50,9 @@ class InspeccionController extends Controller
         $produccionResumen = \Modules\Apicola\Entities\Produccion::resumenPorColmena();
         $laboresPersonalizadas = $this->laboresPersonalizadas();
         $esAprendiz = $aprendiz;
+        $alertasSanitarias = Inspeccion::alertasSanitarias();
 
-        return view('apicola::Admin.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'produccionResumen', 'esAprendiz'));
+        return view('apicola::Admin.Colmenas.inspeccion', compact('laboresPersonalizadas', 'selectedColmena', 'colmenas', 'visitasInit', 'enfermedadesDisponibles', 'enfermedades', 'produccionResumen', 'esAprendiz', 'alertasSanitarias'));
     }
 
     /**
@@ -114,6 +115,20 @@ class InspeccionController extends Controller
         }
     }
 
+    /** Colmenas en alerta sanitaria (para actualizar la campana sin recargar la página). */
+    public function alertas()
+    {
+        return response()->json(['success' => true, 'data' => Inspeccion::alertasSanitarias()]);
+    }
+
+    /** Alertas vigentes después de un cambio y, si la inspección indicada causa una, su aviso. */
+    protected function estadoSanitario(?int $idRegistro = null): array
+    {
+        $alertas = Inspeccion::alertasSanitarias();
+
+        return ['alertas' => $alertas, 'avisos' => Inspeccion::avisosSanitarios($alertas, $idRegistro)];
+    }
+
     /** Matrícula de aprendiz de quien registra (solo aplica en las rutas del aprendiz). */
     protected function idAprendiz(): ?int
     {
@@ -154,7 +169,7 @@ class InspeccionController extends Controller
                 'success' => true,
                 'message' => 'Inspección registrada con éxito.',
                 'id_registro' => $idRegistro, 'regNumber' => DB::table('registro_inspeccion')->where('id_registro', $idRegistro)->value('numero_registro')
-            ], 201);
+            ] + $this->estadoSanitario($idRegistro), 201);
         }
 
         return redirect()->back()->with('success', 'Inspección registrada con éxito.');
@@ -195,7 +210,7 @@ class InspeccionController extends Controller
             \Modules\Apicola\Entities\Colmena::recalcularUltimaVisita($codigoAnterior);
         }
 
-        return response()->json(['success' => true, 'message' => 'Inspección actualizada con éxito.', 'id_registro' => (int) $id]);
+        return response()->json(['success' => true, 'message' => 'Inspección actualizada con éxito.', 'id_registro' => (int) $id] + $this->estadoSanitario((int) $id));
     }
 
     /**
@@ -232,7 +247,7 @@ class InspeccionController extends Controller
                 'success' => true,
                 'nuevo_estado' => $nuevoEstado,
                 'message' => "Visita \"{$registro->numero_registro}\" marcada como {$nuevoEstado}.",
-            ]);
+            ] + $this->estadoSanitario($nuevoEstado === 'Activa' ? (int) $id : null));
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -269,7 +284,7 @@ class InspeccionController extends Controller
                     'success' => true,
                     'nuevo_estado' => 'Inactiva',
                     'message' => "Visita \"{$numero}\" desactivada con éxito.",
-                ]);
+                ] + $this->estadoSanitario());
             }
 
             return redirect()->back()->with('success', "Visita \"{$numero}\" desactivada con éxito.");

@@ -52,19 +52,36 @@ document.addEventListener('click', (e) => {
 });
 
 
-// ==================== STOCK BAJO: CAMPANA Y AVISO AL GUARDAR ====================
+// Complemento del resumen de una lista: los contadores solo cuentan lo vigente
+function apDesactivadas(n) {
+    return n > 0 ? ` · ${n} desactivada${n === 1 ? '' : 's'}` : '';
+}
+window.apDesactivadas = apDesactivadas;
+
+// ==================== CAMPANA DE AVISOS: ALERTAS SANITARIAS Y STOCK BAJO ====================
 const escaparTexto = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const datosCampana = { sanidad: [], stock: [] };
 
-function pintarCampana(lista) {
+function pintarCampana() {
     const numero = document.getElementById('apCampanaNumero');
-    const contenedor = document.getElementById('apCampanaLista');
-    if (!numero || !contenedor) return;
+    if (!numero) return;
+    const { sanidad, stock } = datosCampana;
+    const total = sanidad.length + stock.length;
 
-    numero.textContent = lista.length;
-    numero.style.display = lista.length ? '' : 'none';
-    document.getElementById('apCampanaBoton').classList.toggle('con-avisos', lista.length > 0);
-    contenedor.innerHTML = lista.length
-        ? lista.map(i => `
+    numero.textContent = total;
+    numero.style.display = total ? '' : 'none';
+    document.getElementById('apCampanaBoton').classList.toggle('con-avisos', total > 0);
+
+    document.getElementById('apCampanaSanidad').innerHTML = sanidad.length
+        ? sanidad.map(a => `
+            <a class="ap-campana-item sanidad" href="${escaparTexto(a.url)}">
+                <strong>Colmena ${escaparTexto(a.colmena)} · ${escaparTexto(a.apiario)}</strong>
+                <span>${escaparTexto(a.enfermedades)} · inspección del ${escaparTexto(a.fecha)}</span>
+            </a>`).join('')
+        : '<p class="ap-campana-vacia">Ninguna colmena está en alerta.</p>';
+
+    document.getElementById('apCampanaLista').innerHTML = stock.length
+        ? stock.map(i => `
             <div class="ap-campana-item ${i.agotado ? 'agotado' : ''}">
                 <strong>${escaparTexto(i.nombre)}</strong>
                 <span>${i.agotado ? 'Agotado' : 'Quedan ' + escaparTexto(i.cantidad)} · mínimo ${escaparTexto(i.minimo)}</span>
@@ -72,17 +89,20 @@ function pintarCampana(lista) {
         : '<p class="ap-campana-vacia">Ningún producto está por acabarse.</p>';
 }
 
-// Vuelve a consultar la lista después de cualquier cambio en las existencias
+// Vuelve a consultar las dos listas después de cualquier cambio (existencias, inspecciones o colmenas)
 async function apRefrescarCampana() {
     const campana = document.getElementById('apCampana');
     if (!campana) return;
-    try {
-        const resp = await fetch(campana.dataset.url, { headers: { 'Accept': 'application/json' } });
-        const datos = await resp.json();
-        if (datos.success && Array.isArray(datos.data)) pintarCampana(datos.data);
-    } catch (e) {
-        console.warn('No se pudo actualizar la campana de stock:', e.message);
-    }
+    await Promise.all(['sanidad', 'stock'].map(async (tipo) => {
+        try {
+            const resp = await fetch(campana.dataset[`${tipo}Url`], { headers: { 'Accept': 'application/json' } });
+            const datos = await resp.json();
+            if (datos.success && Array.isArray(datos.data)) datosCampana[tipo] = datos.data;
+        } catch (e) {
+            console.warn('No se pudo actualizar la campana de avisos:', e.message);
+        }
+    }));
+    pintarCampana();
 }
 
 function toggleCampana(e) {
@@ -100,24 +120,32 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('DOMContentLoaded', () => {
     const campana = document.getElementById('apCampana');
-    if (campana) pintarCampana(JSON.parse(campana.dataset.items || '[]'));
+    if (!campana) return;
+    datosCampana.sanidad = JSON.parse(campana.dataset.sanidad || '[]');
+    datosCampana.stock = JSON.parse(campana.dataset.stock || '[]');
+    pintarCampana();
 });
 
-// Texto de los avisos de stock que devuelve el servidor al guardar una salida o una alimentación
+// Texto de los avisos que devuelve el servidor al guardar
 function apHtmlAvisos(avisos, nota = '') {
     if (!avisos || !avisos.length) return '';
     return `<div class="ap-aviso-stock">${avisos.map(a => `<div><i class="fas fa-triangle-exclamation"></i> ${escaparTexto(a)}</div>`).join('')}${nota ? `<small>${escaparTexto(nota)}</small>` : ''}</div>`;
 }
 
-function apAvisarStock(avisos, nota = '') {
+function mostrarAvisos(titulo, avisos, nota) {
     if (!avisos || !avisos.length) return Promise.resolve();
     if (typeof Swal === 'undefined') { window.alert(avisos.join('\n')); return Promise.resolve(); }
-    return Swal.fire({ icon: 'warning', title: 'Stock bajo', html: apHtmlAvisos(avisos, nota), confirmButtonColor: '#286043' });
+    return Swal.fire({ icon: 'warning', title: titulo, html: apHtmlAvisos(avisos, nota), confirmButtonColor: '#286043' });
 }
+
+const apAvisarStock = (avisos, nota = '') => mostrarAvisos('Stock bajo', avisos, nota);
+const apAvisarSanidad = (avisos, nota = '') => mostrarAvisos('Alerta sanitaria', avisos, nota);
+
 window.toggleCampana = toggleCampana;
 window.apRefrescarCampana = apRefrescarCampana;
 window.apHtmlAvisos = apHtmlAvisos;
 window.apAvisarStock = apAvisarStock;
+window.apAvisarSanidad = apAvisarSanidad;
 
 // ==================== MOTIVO OBLIGATORIO AL DESACTIVAR / ELIMINAR ====================
 // Muestra un cuadro que obliga a escribir por qué se desactiva o elimina algo.

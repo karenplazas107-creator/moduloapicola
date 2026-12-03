@@ -105,15 +105,16 @@
         const distintas = new Set();
         activas.forEach(a => (a.colmenas || []).forEach(c => { if (!activeColmena || c === activeColmena) distintas.add(c); }));
 
-        document.getElementById('metricTotalAli').textContent = items.length;
+        document.getElementById('metricTotalAli').textContent = activas.length;
         document.getElementById('metricColmenasAli').textContent = distintas.size;
         document.getElementById('metricUltimaAli').textContent = activas.length ? activas[0].fecha : '-';
 
         const ini = document.getElementById('filterFechaInicio')?.value;
         const fin = document.getElementById('filterFechaFin')?.value;
+        const anuladas = window.apDesactivadas?.(items.length - activas.length) || '';
         document.getElementById('alimentacionesSummaryText').textContent = (ini && fin)
-            ? `${items.length} alimentaciones entre el ${ini} y el ${fin}`
-            : `${items.length} alimentaciones registradas`;
+            ? `${activas.length} alimentaciones entre el ${ini} y el ${fin}${anuladas}`
+            : `${activas.length} alimentaciones registradas${anuladas}`;
     }
 
     function filterAlimentaciones() {
